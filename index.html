@@ -1,0 +1,1995 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ParaCpp: GPU-Parallel Cartesian Path Planning</title>
+<meta name="description" content="GPU-parallel Cartesian path planning for executing Cartesian action chunks: faster, lighter on GPU memory, and able to start from a given joint configuration.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --paper:#ffffff; --surface:#f4f6f9; --grid:#eaeef4; --grid-major:#dde4ee;
+  --ink:#18233a; --ink-2:#3f4b61; --muted:#5d6a80; --rule:#d6dde8;
+  --blue:#1d5bd8; --blue-tint:#e9f0fd; --blue-soft:#9dbbf2;
+  --graphite:#7a8496; --graphite-soft:#d3d8e1;
+  --sand:#a8864f; --path:#d3263a; --green:#2e9e57;
+  --todo-bg:#fff6e0; --todo-ink:#7a5300; --todo-line:#d9a63c;
+  --sans:"Archivo","Helvetica Neue",Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman","Apple SD Gothic Neo","Noto Serif KR",serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+:root[data-theme="dark"]{color-scheme: light}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.62;font-optical-sizing:auto}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--blue);text-underline-offset:3px;text-decoration-thickness:1px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+.col{max-width:680px}
+.col.wide{max-width:none}
+p{margin:0 0 1em}
+h2,h3,h4{font-family:var(--sans);color:var(--ink);margin:0}
+h2{font-size:clamp(28px,3.4vw,38px);font-weight:640;font-variation-settings:"wdth" 108;line-height:1.12;letter-spacing:-0.012em;margin-bottom:18px}
+h3{font-size:22px;font-weight:620;font-variation-settings:"wdth" 104;line-height:1.25;margin:0 0 10px}
+.sans{font-family:var(--sans)}
+.small{font-size:15px;line-height:1.5}
+.muted{color:var(--muted)}
+sub,sup{line-height:0}
+.math{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.math .up{font-style:normal}
+
+.todo{background:var(--todo-bg);color:var(--todo-ink);border:1px dashed var(--todo-line);border-radius:4px;padding:1px 6px;font-family:var(--sans);font-size:.88em}
+.ph{position:relative;aspect-ratio:16/9;border:1.5px dashed var(--todo-line);border-radius:10px;background:var(--todo-bg);color:var(--todo-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;font-family:var(--sans);font-size:15px;line-height:1.45}
+.ph svg{width:40px;height:40px;opacity:.8}
+.ph strong{font-weight:620;font-size:16px}
+
+/* hero */
+.hero{position:relative;padding:56px 0 40px;
+  background-image:
+    linear-gradient(var(--grid-major) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:80px 80px,80px 80px,16px 16px,16px 16px;
+  background-position:-1px -1px;
+}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:180px;background:linear-gradient(to bottom,transparent,var(--paper));pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
+.title{font-family:var(--sans);font-size:clamp(68px,13vw,156px);line-height:.88;font-weight:820;font-variation-settings:"wdth" 125;letter-spacing:-0.035em;margin:0 0 18px;color:var(--ink)}
+.subtitle{font-family:var(--sans);font-size:clamp(20px,2.3vw,27px);line-height:1.3;font-weight:430;font-variation-settings:"wdth" 100;max-width:760px;color:var(--ink-2);margin:0 0 22px}
+.authors{font-family:var(--sans);margin:0 0 26px;color:var(--ink-2)}
+.authors p{margin:0}
+.authors .names{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:18px;font-weight:600;color:var(--ink);margin-bottom:8px}
+.authors .sep{color:var(--muted);font-weight:400}
+.authors sup{color:var(--blue);font-size:.68em;font-weight:600;margin-left:1px}
+.authors .affil{font-size:14.5px;line-height:1.6;color:var(--muted)}
+.authors .affil sup{color:var(--muted);margin-right:3px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 40px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border:1px solid var(--rule);border-radius:7px;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;font-weight:560;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.is-todo{border-style:dashed;border-color:var(--todo-line)}
+.hero .title,.hero .subtitle,.hero .authors{text-align:center}
+.hero .title{padding-right:0.07em}
+.hero .subtitle{margin-left:auto;margin-right:auto}
+.hero .authors .names{justify-content:center}
+.hero .links{justify-content:center}
+.hero .summary{max-width:none;margin-left:0;margin-right:0;font-size:18px;line-height:1.65}
+
+.contrib-h{margin:40px 0 12px}
+.contrib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+.contrib>div{display:flex;flex-direction:column;align-items:flex-start;padding:18px 22px 8px;border-right:1px solid var(--rule);font-family:var(--sans)}
+.contrib>div:first-child{padding-left:0}
+.contrib>div:last-child{border-right:0;padding-right:0}
+.contrib .n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--blue);color:var(--blue);font-weight:650;font-size:14px;margin-bottom:10px}
+.contrib h4{font-size:18px;font-weight:640;line-height:1.3;margin:0 0 8px}
+.contrib p{font-size:15px;line-height:1.55;color:var(--ink-2);margin:0 0 12px}
+.contrib a{display:inline-block;margin-top:auto;font-size:14.5px;font-weight:600;text-decoration:none;padding:4px 0}
+.contrib a:hover{text-decoration:underline}
+@media (max-width:880px){.contrib{grid-template-columns:1fr}.contrib>div,.contrib>div:first-child,.contrib>div:last-child{padding:18px 0 10px;border-right:0;border-bottom:1px solid var(--rule)}}
+.fig1{margin:32px 0 0}
+.fig2{margin:18px 0 0}
+.fig1-btn{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;cursor:zoom-in}
+.fig1-btn:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.fig1-btn img{width:100%;display:block}
+.fig1 figcaption{max-width:none}
+.fig1 figcaption b{color:var(--ink);font-weight:640}
+.lightbox{position:fixed;inset:0;z-index:50;background:rgba(10,16,28,.84);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px))}
+.lightbox[hidden]{display:none}
+.lb-close{align-self:flex-end;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:#18233a;font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px}
+.lb-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:8px}
+.lb-scroll img{max-width:none;width:max(100%,1600px);height:auto;display:block}
+.m.tx mjx-container[jax="SVG"]{margin:0!important}
+.eq.tx{padding-top:8px;padding-bottom:8px}
+.eq.tx mjx-container[jax="SVG"][display="true"],.pcr-read .tx mjx-container[jax="SVG"][display="true"]{text-align:left!important;margin:10px 0 0!important}
+.pcr-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pcr-ctl .seg button{padding:0 12px}
+#pcr-chain{height:150px;margin-top:4px}
+.chain-key{display:flex;flex-wrap:wrap;gap:4px 18px;font-family:var(--sans);font-size:13px;color:var(--ink-2);margin:10px 0 0}
+.chain-key span{display:inline-flex;align-items:center;gap:7px}
+.chain-key .ln{width:22px;height:0;border-top:3px solid var(--blue)}
+.chain-key .ln.prev{border-top:2px dashed var(--graphite)}
+.chain-key .dot{width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:2px solid var(--graphite);background:var(--graphite-soft)}
+.pcr-row{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;align-items:start;margin-top:8px}
+@media (max-width:760px){.pcr-row{grid-template-columns:1fr}}
+.pcr-mat .pcr{margin:0;max-width:300px}
+.pcr i.hl{background:#ffe680}
+.pcr i.hl.d{background:var(--ink)}
+.pcr i.hl.o{background:var(--blue)}
+.pcr-read{font-family:var(--sans);font-size:15.5px;line-height:1.6;color:var(--ink);min-height:52px;margin-bottom:6px}
+.pcr-eq{font-family:var(--serif);font-size:18px;margin-top:10px}
+.mstep{padding-top:34px}
+.mstep h4{font-family:var(--sans);font-size:19px;font-weight:640;line-height:1.3;margin:0 0 8px}
+.ns h4{font-family:var(--sans);font-size:19px;font-weight:640;line-height:1.3;margin:0 0 8px}
+.gran{display:inline-block;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--blue);background:var(--blue-tint);border-radius:6px;padding:3px 10px;margin:0 0 12px}
+.lead{font-family:var(--sans);font-weight:640;color:var(--ink)}
+.mstep .eq{margin:14px 0}
+.eq.tx{overflow-y:hidden}
+@media (max-width:520px){.wrap .eq{font-size:15px;padding-left:12px}}
+.one{font-family:var(--sans);font-size:16px;line-height:1.55;color:var(--ink-2);margin:0 0 6px;max-width:680px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:center;padding-top:30px}
+.mrow>*{min-width:0}
+@media (max-width:880px){.mrow{grid-template-columns:1fr;gap:14px}}
+.mrow h4,.ns h4{font-family:var(--sans);font-size:20px;font-weight:640;line-height:1.3;margin:0 0 8px}
+.mrow .eq{font-size:18px;margin:14px 0 0}
+.lat-row{grid-template-columns:1fr;padding-top:34px;max-width:720px}
+.viz .inst-head{margin-bottom:6px}
+.viz .seg button{padding:0 12px}
+.dsctl{display:flex;gap:6px;align-items:center}
+.ghostbtn.icon{padding:0 10px}
+.ghostbtn.icon svg{width:18px;height:18px}
+.seg.dsteps{display:flex;flex-wrap:nowrap;width:100%;margin-top:8px}
+.seg.dsteps button{flex:1 1 0;min-width:0;padding:0}
+.vread{font-family:var(--sans);font-size:14px;line-height:1.5;color:var(--ink-2);min-height:42px;margin:6px 0 0}
+.vlegend{display:flex;flex-wrap:wrap;gap:4px 16px;font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:6px}
+.vlegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
+.cc-dot{fill:var(--surface);stroke:var(--rule);transition:fill .25s,stroke .25s}
+.cc-ok{fill:var(--blue);stroke:var(--blue);transition:fill .25s,stroke .25s}
+.cc-bad{fill:var(--path);stroke:var(--path);transition:fill .25s,stroke .25s}
+@media (prefers-reduced-motion: reduce){.cc-dot,.cc-ok,.cc-bad{transition:none}}
+.mpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;column-gap:28px;padding-top:30px}
+.mcard{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:14px;min-width:0}
+.mcard>*{min-width:0}
+.mcard h4{font-family:var(--sans);font-size:20px;font-weight:640;line-height:1.3;margin:0 0 8px}
+.mcard .eq{font-size:18px;margin:12px 0 0}
+.mcard .viz .inst-head{flex-wrap:wrap}
+@media (max-width:880px){.mpair{grid-template-columns:1fr;row-gap:30px}.mcard{grid-row:auto;grid-template-rows:auto auto}}
+.mcard.wide{display:block;padding-top:34px}
+.mcard.wide .mtext{max-width:760px;margin-bottom:14px}
+.lm-viz #pcr-chain{margin-top:0}
+.mcard.ns .viz .ctrl-row{margin-top:10px}
+.mcard .lat .ctrl-row{margin-bottom:6px}
+.mrow2{display:grid;grid-template-columns:minmax(0,0.82fr) minmax(0,1.25fr);gap:44px;align-items:start;padding-top:48px}
+.mrow2>*{min-width:0}
+.mrow2 .mtext{padding-top:6px}
+.mrow2 h4{font-family:var(--sans);font-size:21px;font-weight:640;line-height:1.3;margin:0 0 10px}
+.mrow2 .one{font-size:16.5px}
+.mrow2 .eq{font-size:15.5px;margin:16px 0 0;padding-left:14px}
+@media (max-width:880px){.mrow2{grid-template-columns:1fr;gap:16px;padding-top:36px}}
+/* instrument frames */
+.inst{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:20px 22px}
+.inst-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-family:var(--sans)}
+.inst-head .lbl{font-size:15px;font-weight:600}
+.scroller{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cap{font-family:var(--sans);font-size:14px;line-height:1.5;color:var(--muted);margin-top:12px;max-width:820px}
+
+/* segmented + toggles */
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font-family:var(--sans);font-size:14px;font-weight:540;padding:0 14px;min-height:40px;cursor:pointer;border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.ghostbtn{appearance:none;border:1px solid var(--rule);background:transparent;color:var(--ink-2);font-family:var(--sans);font-size:14px;font-weight:540;min-height:40px;padding:0 14px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ghostbtn svg{width:15px;height:15px}
+.ghostbtn:hover{color:var(--blue);border-color:var(--blue)}
+input[type=range]{accent-color:var(--blue);width:100%;min-height:32px}
+
+/* sections */
+section.block{padding:72px 0 8px}
+.lede{font-size:20px;line-height:1.6;color:var(--ink)}
+.summary{font-size:19px;line-height:1.62;max-width:720px;margin:34px 0 34px}
+.summary b{font-family:var(--sans);font-weight:640;font-variant-numeric:tabular-nums}
+.twocol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+@media (max-width:880px){.twocol{grid-template-columns:1fr;gap:24px}}
+.sub{padding-top:48px}
+
+.chunkbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 10px}
+.chunkbar .seg button{min-width:44px;padding:0 10px}
+.chunkbar .seg button.miss::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--path);margin-left:6px;vertical-align:middle}
+.chunkbar .chunk-key{display:inline-flex;align-items:center;gap:6px}
+.chunkbar .chunk-key i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--path)}
+.tl-sum{font-family:var(--sans);font-size:15px;line-height:1.5;margin:14px 0 0;color:var(--ink-2)}
+.tl-sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+.fig8{margin:6px 0 0}
+.fig8 img{width:100%;border:1px solid var(--rule);border-radius:10px;background:#fff}
+/* timeline svg */
+.tl text{font-family:var(--sans);fill:var(--ink)}
+.tl .t-muted{fill:var(--muted)}
+.tl .t-onfill{fill:#fff}
+.tl .lane-par{fill:var(--blue);font-weight:680}
+.tl .lane-cpp{fill:var(--graphite);font-weight:680}
+
+/* null space */
+.ns svg text{font-family:var(--sans)}
+.dq{display:grid;grid-template-columns:28px 1fr 64px;gap:6px 10px;align-items:center;font-family:var(--sans);font-size:14px}
+.dq .bar{position:relative;height:14px;background:var(--surface);border-radius:3px;overflow:hidden}
+.dq .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--graphite);border-radius:3px}
+.dq .bar i.ok{background:var(--blue)}
+.dq .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--path)}
+.dq .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.status{font-family:var(--sans);font-size:15px;font-weight:600;margin:14px 0 0;min-height:24px}
+.status.ok{color:var(--blue)} .status.bad{color:var(--path)}
+.slider-wrap{position:relative}
+.slider-tick{position:absolute;top:26px;width:2px;height:9px;background:var(--blue);transform:translateX(-1px)}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:8px 0 0}
+.pipe li{list-style:none;padding:20px 18px 22px;border-right:1px solid var(--rule);font-family:var(--sans);font-size:15px;line-height:1.5}
+.pipe li:last-child{border-right:0}
+.pipe .n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--blue);color:var(--blue);font-weight:650;font-size:14px;margin-bottom:10px}
+.pipe li.pre .n{border-color:var(--graphite);color:var(--graphite)}
+.pipe h4{font-size:17px;font-weight:640;margin:0 0 6px}
+.pipe p{color:var(--ink-2);margin:0 0 12px}
+.pipe .cuda{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:560;font-size:14px}
+.pipe .cuda svg{flex:none}
+.pipe ol,.pipe{padding-left:0}
+@media (max-width:880px){.pipe{grid-template-columns:1fr 1fr}.pipe li:nth-child(2){border-right:0}.pipe li:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+@media (max-width:520px){.pipe{grid-template-columns:1fr}.pipe li{border-right:0;border-bottom:1px solid var(--rule)}.pipe li:last-child{border-bottom:0}}
+
+/* ablation */
+.toggles{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--rule);border-radius:8px;background:transparent;font-family:var(--sans);font-size:14px;color:var(--ink);cursor:pointer}
+.sw .knob{position:relative;width:34px;height:20px;border-radius:10px;background:var(--blue);transition:background .15s}
+.sw .knob::after{content:"";position:absolute;top:3px;left:17px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked="false"] .knob{background:var(--graphite)}
+.sw[aria-checked="false"] .knob::after{left:3px}
+.sw .st{color:var(--muted);font-size:13px}
+.abl{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-family:var(--sans);font-size:14px;align-items:center}
+.abl .nm{color:var(--ink-2);line-height:1.25}
+.abl .tr{position:relative;height:26px}
+.abl .fill{position:absolute;left:0;top:3px;bottom:3px;background:var(--graphite-soft);border-radius:3px}
+.abl .val{position:absolute;top:50%;transform:translateY(-50%);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-2);font-size:13px}
+.abl .row-on .fill{background:var(--blue)}
+.abl .nm.row-on{color:var(--ink);font-weight:640}
+.abl .row-on .val{color:var(--ink);font-weight:640}
+.abl .na{position:absolute;left:0;top:3px;bottom:3px;right:0;border:1px dashed var(--todo-line);border-radius:3px;background:var(--todo-bg);color:var(--todo-ink);font-size:12.5px;display:flex;align-items:center;padding:0 8px}
+@media (max-width:560px){.abl{grid-template-columns:1fr;gap:2px 0}.abl .tr{margin-bottom:8px}}
+.readout{font-family:var(--sans);font-size:15px;margin-top:14px;min-height:24px}
+.readout b{font-variant-numeric:tabular-nums}
+
+/* latent */
+.lat .lat-line{fill:none;stroke:var(--blue);stroke-width:1.2}
+.lat .mean{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:6 5}
+.lat text{font-family:var(--sans);fill:var(--muted);font-size:12px}
+.lat .axis{stroke:var(--rule)}
+.lat .anchor{fill:var(--ink)}
+.eq{font-family:var(--serif);font-size:20px;line-height:1.6;padding:14px 0 14px 18px;border-left:2px solid var(--rule);margin:20px 0;overflow-x:auto}
+.eq i{font-style:italic}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px;margin-top:14px;font-family:var(--sans)}
+.stats div{border-top:1px solid var(--rule);padding-top:8px}
+.stats span{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.stats b{display:block;font-size:20px;font-weight:620;font-variant-numeric:tabular-nums;margin-top:2px}
+@media (max-width:620px){.stats{grid-template-columns:1fr}}
+.ctrl-row{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:end;margin-bottom:10px}
+@media (max-width:760px){.ctrl-row{grid-template-columns:1fr}}
+.ctrl-row label{font-family:var(--sans);font-size:14px;color:var(--ink-2);display:block}
+.ctrl-row output{font-family:var(--sans);font-weight:640;font-variant-numeric:tabular-nums}
+
+/* results dot plot */
+.res{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+@media (max-width:980px){.res{grid-template-columns:1fr}}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-family:var(--sans);font-size:14px;color:var(--ink-2);margin-bottom:10px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.mk{display:inline-block;width:11px;height:11px;border-radius:50%}
+.mk.par{background:var(--blue)}
+.mk.cpp{border:2px solid var(--graphite);background:var(--paper)}
+.mk.torm{width:10px;height:10px;border-radius:1px;border:2px solid var(--sand);background:var(--paper);transform:rotate(45deg)}
+.dp{font-family:var(--sans);font-size:14px}
+.dp-axis,.dp-row{display:grid;grid-template-columns:52px 150px minmax(0,1fr) 62px;gap:10px;align-items:center}
+.dp-axis{color:var(--muted);font-size:12px;height:28px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--paper);z-index:2;border-bottom:1px solid var(--rule)}
+.dp-axis .ticks{position:relative;height:100%}
+.dp-axis .ticks span{position:absolute;transform:translateX(-50%);top:6px;font-variant-numeric:tabular-nums}
+.dp-axis .ticks span.np{left:94.25%;white-space:nowrap}
+.dp-group{font-weight:640;font-size:13px;color:var(--muted);padding:14px 0 4px;border-bottom:1px solid var(--rule)}
+.dp-row{appearance:none;width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;color:var(--ink);text-align:left;padding:4px 0;cursor:pointer;font:inherit;min-height:46px}
+.dp-row:hover{background:var(--surface)}
+.dp-row[aria-pressed="true"]{background:var(--blue-tint)}
+.dp-row .th{width:52px;height:38px;border-radius:4px;overflow:hidden;background:#fff}
+.dp-row .th img{width:100%;height:100%;object-fit:cover}
+.dp-row .nm{font-size:14px;line-height:1.2}
+.dp-row .track{position:relative;height:38px}
+.dp-row .grid-l{position:absolute;top:0;bottom:0;width:1px;background:var(--grid-major)}
+.dp-row .nozone{position:absolute;top:4px;bottom:4px;left:88.5%;right:0;background:var(--surface);border-radius:4px}
+.dp-row .link{position:absolute;top:50%;height:2px;background:var(--graphite-soft);transform:translateY(-1px)}
+.dp-row .mk{position:absolute;top:50%;margin-top:-6px;margin-left:-6px;width:12px;height:12px}
+.dp-row .mk.torm{margin-top:-5px;margin-left:-5px;width:10px;height:10px}
+.dp-row .sp{text-align:right;font-weight:640;font-variant-numeric:tabular-nums;font-size:14px}
+.dp-row .sp.only{font-weight:560;color:var(--blue);font-size:12.5px;line-height:1.2}
+@media (max-width:640px){
+  .dp-axis,.dp-row{grid-template-columns:96px minmax(0,1fr) 52px}
+  .dp-row .th,.dp-axis .thh{display:none}
+}
+.detail{position:sticky;top:16px}
+.detail .big{border-radius:8px;overflow:hidden;background:#fff;border:1px solid var(--rule);margin-bottom:12px}
+.detail .big img{width:100%;aspect-ratio:4/3;object-fit:contain}
+@media (max-width:980px){.detail .big{max-width:320px}}
+.detail h4{font-size:19px;font-weight:640;margin:0 0 2px}
+.detail .dof{font-family:var(--sans);font-size:14px;color:var(--muted);margin-bottom:12px}
+table.mt{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:13.5px;font-variant-numeric:tabular-nums}
+table.mt th{font-weight:560;color:var(--muted);text-align:right;padding:6px 4px;border-bottom:1px solid var(--rule)}
+table.mt th:first-child,table.mt td:first-child{text-align:left}
+table.mt td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--rule)}
+table.mt tr.me td{color:var(--blue);font-weight:640}
+.detail .ph{aspect-ratio:16/10;margin-top:14px;font-size:14px}
+
+/* waffle */
+.waffles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+@media (max-width:760px){.waffles{grid-template-columns:1fr;max-width:360px}}
+.wf h4{font-size:16px;font-weight:640;margin:0 0 2px;font-family:var(--sans)}
+.wf .count{font-family:var(--sans);font-size:40px;font-weight:720;font-variation-settings:"wdth" 112;line-height:1.05;font-variant-numeric:tabular-nums;margin:2px 0 10px}
+.wf .count small{font-size:17px;font-weight:500;color:var(--muted)}
+.wf .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:300px}
+.wf .grid i{aspect-ratio:1;border-radius:2px;background:var(--surface);border:1px solid var(--rule);transition:background .25s,border-color .25s}
+.wf .grid i.s-par{background:var(--blue);border-color:var(--blue)}
+.wf .grid i.s-cpp{background:var(--graphite);border-color:var(--graphite)}
+.wf .grid i.s-rel{background:transparent;border:2px solid var(--graphite)}
+.wf .grid i.s-torm{background:var(--sand);border-color:var(--sand)}
+.wf .note{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45}
+
+/* replanning */
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:8px 0 28px}
+@media (max-width:760px){.metrics{grid-template-columns:1fr}}
+.metric h4{font-family:var(--sans);font-size:15px;font-weight:600;margin:0 0 10px;color:var(--ink-2)}
+.pb{display:grid;grid-template-columns:68px 1fr;gap:6px 10px;align-items:center;font-family:var(--sans);font-size:13.5px}
+.pb .tr{position:relative;height:22px;background:var(--surface);border-radius:3px}
+.pb .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.pb .tr i.par{background:var(--blue)} .pb .tr i.cpp{background:var(--graphite)}
+.pb .tr span{position:absolute;top:50%;transform:translateY(-50%);font-weight:640;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pb .who{color:var(--ink-2)}
+
+.g1{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:760px){.g1{grid-template-columns:1fr}}
+.g1 .pic{margin:0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 22px;font-family:var(--sans)}
+.facts div{border-top:2px solid var(--ink);padding-top:8px}
+.facts b{display:block;font-size:24px;font-weight:680;font-variant-numeric:tabular-nums;font-variation-settings:"wdth" 108}
+.facts span{font-size:13.5px;color:var(--muted);line-height:1.4;display:block}
+@media (max-width:520px){.facts{grid-template-columns:1fr}}
+
+.lim p{margin-bottom:.9em}
+pre.bib{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.55;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;overflow-x:auto;margin:0;color:var(--ink)}
+.bibhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:12px}
+footer{margin-top:80px;border-top:1px solid var(--rule);padding:28px 0 48px;font-family:var(--sans);font-size:14px;color:var(--muted)}
+@media (max-width:520px){.wrap{padding:0 18px}body{font-size:17px}.inst{padding:16px}}
+
+/* ---- v3 additions ---- */
+:root{--s1:#1d5bd8;--s2:#f47230;--s3:#00a383;--s4:#6a4ce2}
+
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);margin:16px 0 0}
+.keys a{display:block;padding:16px 18px 18px;text-decoration:none;color:var(--ink-2);font-family:var(--sans);font-size:14.5px;line-height:1.45;border-right:1px solid var(--rule)}
+.keys a:first-child{padding-left:0}
+.keys a:last-child{border-right:0}
+.keys b{display:block;font-size:clamp(30px,3.4vw,42px);font-weight:720;font-variation-settings:"wdth" 112;color:var(--ink);line-height:1.05;margin-bottom:6px;font-variant-numeric:tabular-nums;letter-spacing:-0.01em}
+.keys a:hover b{color:var(--blue)}
+.keys .kt{display:block;font-style:normal;font-size:15px;font-weight:640;color:var(--ink);line-height:1.3;margin-bottom:8px}
+@media (max-width:880px){.keys{grid-template-columns:1fr 1fr}.keys a:nth-child(2){border-right:0}.keys a:nth-child(3){padding-left:0}.keys a:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+@media (max-width:460px){.keys{grid-template-columns:1fr}.keys a{border-right:0;padding-left:0;border-bottom:1px solid var(--rule)}}
+
+.toc{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:var(--paper)}
+.toc .scroll{display:flex;gap:4px 24px;overflow-x:auto;padding-top:12px;padding-bottom:12px;font-family:var(--sans);font-size:14.5px;white-space:nowrap;scrollbar-width:none}
+.toc a{flex:none;color:var(--ink-2);text-decoration:none;padding:4px 0}
+.toc a:hover{color:var(--blue)}
+
+.pipe .cuda{line-height:1.45}
+.pcr-steps{margin:0 0 14px}
+.pcr-steps button{padding:0 11px}
+.pcr{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;max-width:340px;aspect-ratio:1;margin:0 auto}
+.pcr i{background:var(--surface);border-radius:2px;transition:background .25s}
+.pcr i.d{background:var(--ink)}
+.pcr i.o{background:var(--blue)}
+@media (prefers-reduced-motion: reduce){.pcr i{transition:none}}
+.calc .seg button{padding:0 11px}
+.calc-rows{margin-top:16px;display:grid;gap:14px}
+.cr{font-family:var(--sans);font-size:14px}
+.cr .top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;margin-bottom:5px;color:var(--ink-2)}
+.cr .top b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.cr .bar{height:12px;background:var(--surface);border-radius:3px;position:relative;overflow:hidden}
+.cr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.calc-big{font-family:var(--sans);font-size:15px;color:var(--ink-2);margin:4px 0 0}
+.calc-big b{display:block;font-size:34px;font-weight:720;font-variation-settings:"wdth" 112;color:var(--blue);line-height:1.1;font-variant-numeric:tabular-nums}
+
+.srb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px;font-family:var(--sans);font-size:13.5px;margin-top:12px}
+@media (max-width:620px){.srb{grid-template-columns:1fr}}
+.srb h5{font-size:14px;font-weight:620;margin:0 0 6px;color:var(--ink)}
+.srb .r{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:4px}
+.srb .who{color:var(--ink-2)}
+.srb .t{position:relative;height:20px;background:var(--surface);border-radius:3px}
+.srb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.srb .t span{position:absolute;top:50%;transform:translateY(-50%);font-weight:640;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.abl2{font-family:var(--sans);font-size:14px}
+.abl2 .row{display:grid;grid-template-columns:128px minmax(0,1fr) 64px;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--rule)}
+.abl2 .row.axis{border-bottom:0;min-height:30px;color:var(--muted);font-size:12px}
+.abl2 .nm{color:var(--ink-2);line-height:1.25}
+.abl2 .track{position:relative;height:46px}
+.abl2 .axis .track{height:22px}
+.abl2 .axis .track span{position:absolute;top:4px;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.abl2 .bar{position:absolute;left:0;top:11px;bottom:11px;border-radius:0 4px 4px 0;background:var(--graphite-soft)}
+.abl2 .row.full .bar{background:var(--blue)}
+.abl2 .val{text-align:right;font-weight:660;font-variant-numeric:tabular-nums}
+.abl2 .dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--ink-2);box-shadow:0 0 0 2px var(--paper);transition:opacity .2s}
+.abl2 .dot.on{background:var(--blue);width:13px;height:13px;margin:-6.5px 0 0 -6.5px;z-index:1}
+.abl2 .dot.off{opacity:.18}
+#abl-pick button{padding:0 12px}
+@media (max-width:560px){.abl2 .row{grid-template-columns:92px minmax(0,1fr) 52px;gap:8px}}
+
+.legend .sq{display:inline-block;width:11px;height:11px;border-radius:2px}
+.legend .ln{display:inline-block;width:22px;border-top:2.5px solid var(--ink-2)}
+.legend .ln.dash{border-top-style:dashed}
+.memA{display:grid;gap:16px;font-family:var(--sans);font-size:13.5px;margin-top:6px}
+.mg h5{font-size:14px;font-weight:600;margin:0 0 6px;display:flex;justify-content:space-between;gap:10px;color:var(--ink)}
+.mg .cut{color:var(--blue);font-weight:660;font-variant-numeric:tabular-nums}
+.mg .r{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center;margin-bottom:3px}
+.mg .b{height:13px;border-radius:0 3px 3px 0}
+.mg .v{font-variant-numeric:tabular-nums;color:var(--ink-2);text-align:right}
+.chart{width:100%;height:330px;display:block;touch-action:pan-y}
+.chart text{font-family:var(--sans);font-size:12px;fill:var(--muted)}
+
+.lg{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 22px;font-family:var(--sans);font-size:14px}
+.lg li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule);padding:5px 0}
+.lg .sw2{width:22px;flex:none;border-top-width:3px}
+.lg b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:640}
+
+/* ---- method rows: editorial look ---- */
+.gran{background:none;border-radius:0;padding:0;margin:0 0 14px;color:var(--ink-2);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.gran::before{content:"";flex:none;width:11px;height:11px;border-radius:2.5px;background:var(--s4)}
+.sub>h3+.one{margin-bottom:0}
+/* Method: article flow. Short text in the reading column, then the visual at full width */
+.stage{padding-top:76px}
+.shead{max-width:680px;margin-bottom:22px}
+.shead h4{font-family:var(--sans);font-size:22px;font-weight:640;line-height:1.3;margin:0 0 10px}
+.shead .one{font-size:16.5px;line-height:1.6;color:var(--ink-2)}
+.shead .eq{font-size:17px;margin:16px 0 0}
+.stage .viz .inst-head{min-height:36px}
+/* Rows that mirror Fig. 2: collision | discrete search, then LM as pose | smoothness */
+.pair{display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);grid-template-rows:auto auto;column-gap:28px;padding-top:44px}
+.pcol{display:grid;grid-row:span 2;grid-template-rows:subgrid;min-width:0}
+.pcol .shead{margin-bottom:18px}
+.pcol .shead h4{font-size:20px}
+.pcol>.viz .inst-head{flex-wrap:wrap}
+.lmbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-rows:auto auto;background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:22px 0}
+.lmcol{display:grid;grid-row:span 2;grid-template-rows:subgrid;min-width:0;padding:0 24px}
+.lmcol+.lmcol{border-left:1.5px dashed var(--rule)}
+.lmtext{margin-bottom:14px}
+.sub>h3+.one+.stage{padding-top:44px}
+.lmtext h5{font-family:var(--sans);font-size:17px;font-weight:640;line-height:1.3;color:var(--ink);margin:0 0 8px}
+.lmtext .gran{margin-bottom:10px}
+.lmtext .one{font-size:15.5px}
+.lmtext .eq{font-size:16px;margin:12px 0 0;padding:4px 0 4px 14px}
+.lmbox .viz,.lmbox .inst.viz{border:0;border-radius:0;padding:0;background:none}
+.lmbox .inst-head{justify-content:flex-end}
+.lmbox .inst-head .lbl{display:none}
+@media (max-width:1100px){.lmbox .pcr-row{grid-template-columns:minmax(0,1fr);gap:16px}.lmbox .pcr-mat .pcr{max-width:260px}}
+@media (max-width:720px){.pair,.pcol,.lmbox,.lmcol{display:block}.pcol+.pcol{margin-top:48px}.pcol .shead{margin-bottom:14px}.lmbox{padding:18px 0}.lmcol{padding:0 16px}.lmcol+.lmcol{border-left:0;border-top:1.5px dashed var(--rule);margin-top:20px;padding-top:20px}}
+#pcr-zoom{display:block;width:100%;margin:10px 0 6px}
+.zov{transition:opacity .35s}
+.zseg button{padding:0 12px}
+.pcr-mat #pcr-zcap{min-height:66px}
+.vgal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px 14px;margin-top:18px}
+.vgal figure{grid-column:span 2;margin:0}
+.vgal figure.w{grid-column:span 3}
+.vgal video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#d9dde3}
+.vgal figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin-top:7px;font-family:var(--sans);font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+.vgal figcaption b{color:var(--ink);font-weight:620}
+.vgal figcaption .x{color:var(--blue);font-weight:640}
+@media (max-width:760px){.vgal{grid-template-columns:repeat(2,minmax(0,1fr))}.vgal figure,.vgal figure.w{grid-column:span 1}.vgal figure.last{grid-column:span 2}}
+@media (max-width:440px){.vgal{grid-template-columns:minmax(0,1fr)}.vgal figure.last{grid-column:span 1}}
+figure.pic{margin:0}
+.g1 .pic video{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:#8a8a8a}
+.g1 .pic figcaption{font-family:var(--sans);font-size:12.5px;color:var(--muted);padding:7px 0 0}
+.bsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin:30px 0 6px;border-top:2px solid var(--ink);padding-top:14px}
+.bsum b{display:block;font-family:var(--sans);font-size:clamp(28px,3.2vw,38px);font-weight:700;letter-spacing:-.02em;line-height:1.1;color:var(--ink)}
+.bsum span{display:block;font-family:var(--sans);font-size:14px;line-height:1.45;color:var(--ink-2);margin-top:5px}
+@media (max-width:700px){.bsum{grid-template-columns:minmax(0,1fr)}}
+.spd{--m:34.5%;margin-top:26px;font-family:var(--sans);font-size:14px}
+.spd-h,.spd-r{display:grid;grid-template-columns:190px minmax(0,1fr) 64px 170px;gap:12px;align-items:center}
+.spd-h{font-size:12.5px;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.spd-h .t{position:relative;height:16px}
+.spd-h .t span{position:absolute;left:var(--m);transform:translateX(-50%);white-space:nowrap;color:var(--ink-2);font-weight:600}
+.spd-h .v{text-align:right}
+.spd-g{font-size:12.5px;font-weight:640;color:var(--ink-2);padding:12px 0 3px}
+.spd-r{padding:3px 0}
+.spd-r .nm{color:var(--ink)}
+.spd-r .t{position:relative;height:16px;border-radius:4px;background:var(--surface)}
+.spd-r .t i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--blue)}
+.spd-r .t::after{content:"";position:absolute;left:var(--m);top:-4px;bottom:-4px;border-left:1.5px dashed var(--ink-2)}
+.spd-r b{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
+.spd .tm{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:760px){.spd-h,.spd-r{grid-template-columns:118px minmax(0,1fr) 58px}.spd .tm{display:none}}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto;column-gap:32px}
+.duo>.sub{display:grid;grid-row:span 3;grid-template-rows:subgrid;align-content:start}
+.duo>.sub>.col{max-width:none}
+.duo .inst{display:flex;flex-direction:column}
+.duo .waffles{gap:16px;flex:1;align-content:center}
+.duo .wf .count{font-size:32px}
+.duo .wf .grid{gap:3px}
+.duo .wf .note{font-size:12px}
+.duo .lg{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 18px;font-size:13px}
+@media (max-width:860px){.duo,.duo>.sub{display:block}.duo .waffles{gap:28px}.duo .wf .count{font-size:40px}}
+@media (max-width:760px){.duo .waffles{gap:22px}}
+.vla-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+.vla-pair figure{margin:0}
+.vla-pair figcaption{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--sans);font-size:14px;font-weight:640;color:var(--ink-2)}
+.vla-pair figcaption i{width:10px;height:10px;border-radius:50%;background:var(--graphite)}
+.vla-pair figure.me figcaption{color:var(--blue)}
+.vla-pair figure.me figcaption i{background:var(--blue)}
+.vla-pair video{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;background:#eef0f2}
+.vla-cap{text-wrap:balance;margin:8px 0 22px;font-family:var(--sans);font-size:13px;line-height:1.45;color:var(--muted)}
+@media (max-width:640px){.vla-pair{grid-template-columns:minmax(0,1fr)}}
+.duo2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;column-gap:32px}
+.duo2>.stage{display:grid;grid-row:span 2;grid-template-rows:subgrid;align-content:start}
+.duo2 .inst{display:flex;flex-direction:column}
+.duo2 .split,.duo2 .lat-split{grid-template-columns:minmax(0,1fr);gap:14px}
+.duo2 .lat-split .split-side .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.duo2 .lat-split .split-side .stats b{font-size:18px}
+.duo2 .lat .cap{margin-top:auto;padding-top:12px}
+@media (max-width:860px){.duo2,.duo2>.stage{display:block}.duo2>.stage+.stage{padding-top:56px}}
+.fullvid{display:block;width:100%;aspect-ratio:16/9;margin-top:6px;border-radius:10px;background:#111}
+.ctrl-row.lat-ctrl{grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:end}
+@media (max-width:760px){.ctrl-row.lat-ctrl{grid-template-columns:minmax(0,1fr)}}
+.latarm{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:12px}
+#lat-svg{display:block;width:100%;height:auto}
+#arm-svg{display:block;width:100%}
+.wp-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;font-family:var(--sans);font-size:14px;color:var(--ink-2)}
+.wp-row input{flex:1 1 220px}
+.wp-row output{min-width:88px;font-variant-numeric:tabular-nums}
+#schedule .vlegend{margin-top:10px}
+@media (max-width:760px){.latarm{grid-template-columns:minmax(0,1fr)}}
+.cap{text-wrap:pretty}
+.vla-pair video,.vgal video,.g1 .pic video,.fullvid{border:1.5px solid #cfd5dd;box-sizing:border-box;box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 22px -6px rgba(15,23,42,.18)}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;align-items:center}
+.lat-split{align-items:start;margin-top:6px}
+.split-side .stats{margin-top:0;grid-template-columns:minmax(0,1fr);gap:14px}
+.split-side .stats b{font-size:22px}
+@media (max-width:1000px){.lat-split{grid-template-columns:minmax(0,1fr);gap:4px}.lat-split .split-side .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px}.lat-split .split-side .stats b{font-size:20px}}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr);gap:16px}.stage{padding-top:56px}.shead h4{font-size:20px}}
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <h1 class="title">ParaCpp</h1>
+    <p class="subtitle">GPU-Parallel Cartesian Path Planning</p>
+    <div class="authors"><p class="names"><span>Anonymous</span></p></div>
+    <nav class="links" aria-label="Paper resources">
+      <a class="btn is-todo" href="#paper-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>Paper</a>
+      <a class="btn is-todo" href="#code-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>Code</a>
+      <a class="btn" href="#video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Video</a>
+      <a class="btn" href="#citation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>BibTeX</a>
+    </nav>
+
+    <div class="vla-pair" role="group" aria-label="Policy chunk execution with ParaCpp and with CppFlow">
+      <figure class="me"><figcaption><i></i>ParaCpp</figcaption><video src="media/vla-paracpp.mp4" poster="media/vla-paracpp.jpg" muted playsinline preload="metadata" aria-label="Policy-generated chunks executed with ParaCpp, in simulation and on the real robot"></video></figure>
+      <figure><figcaption><i></i>CppFlow</figcaption><video src="media/vla-cppflow.mp4" poster="media/vla-cppflow.jpg" muted playsinline preload="metadata" aria-label="Policy-generated chunks executed with CppFlow, in simulation and on the real robot"></video></figure>
+    </div>
+    <p class="vla-cap">Same task with each planner: simulation (left), real robot (right), and the policy inference, planning and chunk timeline below.</p>
+
+    <div class="keys">
+      <a href="#speed"><em class="kt">Planning speed</em><b>8.63×</b><span>faster than CppFlow, a state-of-the-art CPP method, on average across 15 benchmarks, up to 23.01×</span></a>
+      <a href="#memory"><em class="kt">GPU memory</em><b>32–53%</b><span>less peak GPU memory than CppFlow on four representative benchmarks</span></a>
+      <a href="#start-pose"><em class="kt">Fixed start configuration</em><b>97%</b><span>of start configurations solved within 2 s, versus 3% for CppFlow</span></a>
+      <a href="#policy"><em class="kt">Policy chunk execution</em><b>98.8%</b><span>of policy chunk requests made during motion meet the 150 ms deadline, versus 55.4% for CppFlow</span></a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="wrap scroll">
+  <a href="#abstract">Abstract</a><a href="#video">Video</a><a href="#method">Method</a><a href="#speed">Speed</a><a href="#memory">Memory</a><a href="#start-pose">Start pose</a><a href="#replanning">Replanning</a><a href="#policy">Policy chunks</a><a href="#citation">Citation</a>
+</div></nav>
+
+<main>
+<section class="block" id="abstract">
+  <div class="wrap">
+    <div>
+      <h2>Abstract</h2>
+      <p>Cartesian action spaces are attractive for visuomotor policies, such as vision-language-action (VLA) models, because they facilitate cross-embodiment transfer and relate more directly to visual observations than joint-space actions. However, executing the predicted end-effector paths requires Cartesian path planning (CPP), which converts them into continuous joint-space paths that avoid collisions and joint limits. This is particularly challenging during online policy execution for two reasons. First, to avoid interrupting robot motion, policy inference and planning must both be completed before the current action chunk finishes executing. Second, each path must start from the current joint configuration of the robot, rather than one chosen to make the path easier to track. To address these challenges, we propose ParaCpp, a CPP method that reduces planning time and GPU memory requirements through computational reformulation and GPU parallelization. For CPP with a start configuration constraint, we introduce anchor-to-prior latent scheduling to promote joint-space continuity near the start while preserving inverse kinematics diversity along the path. ParaCpp achieves an average speedup of 8.63× and up to 23.01× over a state-of-the-art CPP method across 15 CPP benchmarks.</p>
+      <figure class="fig1">
+        <button type="button" class="fig1-btn" id="fig1-open" aria-label="Open Fig. 1 at full size"><img src="media/fig1.webp" alt="Two-panel overview. (a) Challenges in real-time Cartesian path planning: limited planning time because of costly collision detection, discrete search and LM refinement, and an exact start configuration at the transition point between chunks. (b) ParaCpp: structure-aware GPU parallelization with block PCR, anchor-to-prior latent scheduling, and real-time execution that finishes planning with a time margin."></button>
+        <figcaption class="cap"><b>Fig. 1.</b> Motivation and key ideas of ParaCpp. (a) Real-time CPP faces a limited planning budget and a fixed start configuration. (b) ParaCpp addresses both through structure-aware GPU parallelization, anchor-to-prior latent scheduling, and explicit start constraint enforcement. Select the figure to see it at full size.</figcaption>
+      </figure>
+      <div class="lightbox" id="fig1-box" hidden role="dialog" aria-modal="true" aria-label="Figure at full size">
+        <button type="button" class="lb-close" id="fig1-close">Close</button>
+        <div class="lb-scroll"><img id="fig1-big" alt="Fig. 1 at full size"></div>
+      </div>
+      <h3 class="contrib-h">Contributions</h3>
+      <div class="contrib">
+        <div>
+          <span class="n">1</span>
+          <h4>Structure-aware GPU parallelization</h4>
+          <p>Collision checking, transition evaluation, minimax path selection and LM refinement each run in parallel along the problem’s own structure: per configuration, per candidate pair, per candidate and per waypoint.</p>
+          <a href="#parallel">How it works →</a>
+        </div>
+        <div>
+          <span class="n">2</span>
+          <h4>Memory-efficient reformulation</h4>
+          <p>The joint-space normal matrix is stored as three block diagonals instead of a dense matrix and solved with block parallel cyclic reduction, so its memory grows linearly with path length.</p>
+          <a href="#joint-space">How it works →</a>
+        </div>
+        <div>
+          <span class="n">3</span>
+          <h4>Anchor-to-prior latent scheduling</h4>
+          <p>IK candidates start from a latent anchor that encodes the given start configuration and drift toward the prior along the path, keeping joints continuous near the start and candidates diverse farther along.</p>
+          <a href="#latent">How it works →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="video">
+  <div class="wrap">
+    <div class="col"><h2>Video</h2></div>
+    <video class="fullvid" src="media/paracpp-video-v2.mp4" poster="media/paracpp-video-v2.jpg" controls preload="metadata" playsinline aria-label="ParaCpp introduction video, about three minutes, with sound"></video>
+    <p class="cap">About 3 minutes, with sound.</p>
+  </div>
+</section>
+
+<section class="block" id="method">
+  <div class="wrap">
+    <div class="col">
+      <h2>Method</h2>
+    </div>
+    <figure class="fig1 fig2">
+        <button type="button" class="fig1-btn" aria-label="Open Fig. 2 at full size"><img src="media/fig2.webp" alt="ParaCpp pipeline: IKFlow candidate generation, then collision detection with 4 threads per configuration, discrete search with 1 thread per edge for transition evaluation and 1 warp per candidate for minimax DP, and LM refinement with a pose update using 4 warps per configuration and a smoothness update solved by block PCR, from tridiagonal through i plus or minus 2 and i plus or minus 4 to diagonal, using 4 warps per block row."></button>
+        <figcaption class="cap"><b>Fig. 2.</b> GPU-parallel planning pipeline of ParaCpp. Blue stages are reformulated by ParaCpp, and gray denotes pretrained IKFlow candidate generation. Select the figure to see it at full size.</figcaption>
+      </figure>
+
+    <div class="sub" id="parallel">
+      <h3>A. Structure-Aware GPU Reformulation of CPP</h3>
+      <p class="one">Each stage runs in parallel along its own dependency structure.</p>
+      <div class="pair">
+        <div class="pcol" id="collision">
+          <div class="shead">
+          <h4>Parallel collision detection</h4>
+          <p class="gran">4 threads per configuration</p>
+          <p class="one">Every candidate configuration is checked for self- and environment collision at the same time.</p>
+          </div>
+        <div class="inst viz">
+          <div class="inst-head"><span class="lbl">Checking 72 candidate configurations</span><div class="seg" role="group" aria-label="Execution" id="cc-mode"></div></div>
+          <svg id="cc-svg" class="chart" role="img" aria-label="Checking 72 candidate configurations"></svg>
+          <div class="vlegend" aria-hidden="true"><span><i style="background:var(--blue)"></i>free</span><span><i style="background:var(--path)"></i>in collision, kept with a penalty</span><span><i style="background:var(--surface);border:1px solid var(--rule)"></i>not yet checked</span></div><p class="vread" id="cc-read" aria-live="polite"></p>
+        </div>
+        </div>
+        <div class="pcol" id="discrete">
+          <div class="shead">
+          <h4>Parallel discrete search</h4>
+          <p class="gran">1 thread per edge · 1 warp per candidate</p>
+          <p class="one">Edge costs are computed all at once. Then, waypoint by waypoint, each candidate compares the candidates at the previous waypoint and keeps the best edge, so the path grows one waypoint at a time.</p>
+          </div>
+        <div class="inst viz">
+          <div class="inst-head"><span class="lbl">Discrete search on 4 waypoints</span><div class="dsctl"><button class="ghostbtn icon" id="ds-prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="ghostbtn" id="ds-play" type="button">Pause</button><button class="ghostbtn icon" id="ds-next" type="button" aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+          <svg id="ds-svg" class="chart" role="img" aria-label="Discrete search on 4 waypoints"></svg>
+          <div class="seg dsteps" role="group" aria-label="Step" id="ds-steps"></div>
+          <div class="vlegend" aria-hidden="true"><span><i style="background:var(--blue-soft)"></i>transition evaluated</span><span><i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i>warps A, B, C compare max(D, e)</span><span><i style="background:var(--graphite)"></i>kept edge</span><span><i style="background:var(--blue-tint);border:1px solid var(--graphite)"></i>D stored in node</span><span><i style="background:var(--s4);border-radius:2px"></i>GPU thread or lane</span><span><i style="border:2px solid var(--path);background:var(--paper)"></i>colliding</span></div><p class="vread" id="ds-read" aria-live="polite"></p>
+        </div>
+        </div>
+      </div>
+      <div class="stage" id="lm-refinement">
+        <div class="shead">
+          <h4>Parallel LM path refinement</h4>
+          <p class="one">Each iteration takes a pose update if any pose is out of tolerance, and otherwise a smoothness update that reduces joint changes between neighbors and resolves collisions, until the path meets every constraint.</p>
+        </div>
+        <div class="lmbox">
+          <div class="lmcol" id="pose-update">
+            <div class="lmtext">
+              <h5>Pose update</h5>
+              <p class="gran">4 warps (128 threads) per waypoint</p>
+              <p class="one">Each waypoint’s configuration is corrected so that its end-effector reaches the target pose, independently of the other waypoints.</p>
+            </div>
+        <div class="inst viz">
+          <div class="inst-head"><span class="lbl">Pose update, all waypoints at once</span><button class="ghostbtn" id="lm-play" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Replay</button></div>
+          <svg id="lm-svg" class="chart" role="img" aria-label="Two alternating updates"></svg>
+          <p class="vread" id="lm-read" aria-live="polite"></p>
+        </div>
+          </div>
+          <div class="lmcol" id="joint-space">
+            <div class="lmtext">
+          <h5>Smoothness update (block PCR)</h5>
+          <p class="gran">4 warps (128 threads) per waypoint equation</p>
+          <p class="one">Joint differences couple each waypoint to its neighbors, giving one block-tridiagonal system for the whole path. Block parallel cyclic reduction (PCR) solves it in ⌈log₂ N⌉ rounds, all waypoints at once, with <span class="m" data-tex="O(n^3 N \log N)">O(n³N log N)</span> operations instead of <span class="m" data-tex="O(n^3 N^3)">O(n³N³)</span> for a dense factorization.</p>
+            </div>
+        <div class="inst viz pcr-box">
+          <div class="inst-head">
+          <span class="lbl">Block PCR on a 16-waypoint path</span>
+          <div class="pcr-ctl">
+            <div class="seg" role="group" aria-label="Reduction round" id="pcr-steps"></div>
+            <button class="ghostbtn" id="pcr-play" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Play</button>
+          </div>
+        </div>
+        <div class="chain-key" aria-hidden="true"><span><i class="ln"></i>link now</span><span><i class="ln prev"></i>link in the previous round, folded in this round</span><span><i class="dot"></i>waypoint folded in</span></div>
+        <svg id="pcr-chain" class="chart" role="img" aria-label="Links between waypoints"></svg>
+        <div class="pcr-row">
+          <div class="pcr-mat">
+            <div class="seg zseg" role="group" aria-label="Zoom level" id="pcr-zseg"></div>
+            <svg id="pcr-zoom" class="chart" role="img" aria-label="The system matrix"></svg>
+            <p class="cap" id="pcr-zcap" aria-live="polite"></p>
+          </div>
+          <div>
+            <div class="pcr-read" id="pcr-read" aria-live="polite"></div>
+            <div class="stats" id="pcr-stats"></div>
+          </div>
+        </div>
+        <p class="cap">Each circle is one waypoint’s equation, handled by its own 4 warps: they build it, cancel its links each round, and solve it at the end. Select a waypoint to follow it.</p>
+        </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sub" id="latent">
+      <h3>B. Anchor-to-Prior Latent Scheduling for CPP-SCC</h3>
+      <p class="one">Candidates start at a latent anchor encoding <span class="m" data-tex="q_s"><i>q</i><sub>s</sub></span> and drift toward the prior along the path: continuous near the start, diverse farther along.</p>
+      <div class="stage" id="schedule">
+        <div class="shead">
+          <h4>Anchor-to-prior schedule, seen on an arm</h4>
+          <p class="one">Each candidate keeps one fixed noise direction, taken from a scrambled Sobol sequence in the paper, and its weight grows along the path at a rate set by <span class="m" data-tex="\tau">τ</span>. Move along the path to see what this means for the arm: at the start, candidates should sit on <span class="m" data-tex="q_s"><i>q</i><sub>s</sub></span>, the configuration the robot is already in.</p>
+        </div>
+        <div class="inst lat viz">
+          <div class="ctrl-row lat-ctrl">
+            <div>
+              <span class="sans small muted" style="display:block;margin-bottom:6px">Sampling scheme</span>
+              <div class="seg" role="group" aria-label="Sampling scheme" id="lat-scheme"></div>
+            </div>
+            <div id="lat-tau-wrap">
+              <label for="lat-tau">Transition rate <span class="m" data-tex="\tau">τ</span> = <output id="lat-tau-out" for="lat-tau">0.25</output></label>
+              <input id="lat-tau" type="range" min="0.05" max="1" step="0.05" value="0.25">
+            </div>
+          </div>
+          <div class="latarm">
+            <svg id="lat-svg" viewBox="0 0 600 330" role="img" aria-label="Candidate latents in one latent dimension along the path, with the current waypoint marked."></svg>
+            <svg id="arm-svg" class="chart" role="img" aria-label="Planar arm following a gripper path, with the IK candidates at the current waypoint."></svg>
+          </div>
+          <div class="wp-row">
+            <button class="ghostbtn" id="wp-play" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg><span>Play</span></button>
+            <label for="wp-i">Waypoint</label>
+            <input id="wp-i" type="range" min="0" max="294" step="1" value="0">
+            <output id="wp-out" for="wp-i">1 of 295</output>
+            <div class="seg" role="group" aria-label="Chart range" id="wp-zoom"></div>
+          </div>
+          <div class="vlegend" aria-hidden="true"><span><i style="border-radius:0;height:3px;vertical-align:3px;background:var(--ink)"></i>one candidate, followed along the path</span><span><i style="border-radius:0;height:2px;vertical-align:3px;background:var(--blue);opacity:.5"></i>other candidates at this waypoint</span><span><i style="border-radius:0;width:16px;height:0;border-top:3px dashed var(--blue);background:none;vertical-align:3px"></i>q<sub>s</sub>, the start configuration; every candidate is set to it at waypoint 1</span><span><i style="border-radius:0;height:2px;vertical-align:3px;background:var(--path)"></i>gripper path</span></div>
+          <div class="stats" id="lat-stats"></div>
+          <p class="cap">Illustration: one latent dimension is mapped to the arm’s redundant base angle and the other joints are solved by IK; real IKFlow latents have one dimension per joint and a learned, nonlinear map. 32 candidates, <span class="m" data-tex="N = 295">N = 295</span> as in Fetch Full–Circle; <span class="m" data-tex="\tau = 0.25">τ = 0.25</span> is ParaCpp’s default. Measured success rates are in <a href="#schedules">Results</a>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="col wide">
+      <h2>Results</h2>
+      <p>Experiments run on an AMD Ryzen 7 9800X3D CPU and an NVIDIA GeForce RTX 5070 Ti GPU (16 GB); TORM runs on the CPU. The 13 Panda and Fetch benchmarks follow CppFlow, with two FFW-SG2 benchmarks and one Unitree G1 benchmark added. A path is feasible when every end-effector stays within 0.1 mm and 0.1° of its target at every waypoint, every joint respects its limits and step bounds, and every waypoint passes the collision checks. CppFlow and ParaCpp start from <span class="m" data-tex="K = 175">K = 175</span> candidates per waypoint; for the first feasible path, CppFlow runs with GPU graph search and an LM iteration limit raised from 20 to 30, and ParaCpp stops LM refinement after 20 consecutive updates without improvement. In anytime planning, all three planners run without an iteration limit until the 60 s budget expires. The cuRobo v0.9.0 Cartesian waypoint planner is excluded because it found no feasible path on the 13 Panda and Fetch benchmarks in preliminary tests.</p>
+    </div>
+
+    <div class="sub" id="speed">
+      <div class="col">
+        <h3>Faster on all 15 benchmarks</h3>
+      </div>
+      <div class="vgal">
+        <figure class="vt"><video class="rv" src="media/panda-1-cube.mp4" poster="media/panda-1-cube.jpg" muted loop playsinline preload="metadata" aria-label="Panda · 1 cube: real robot following a ParaCpp path"></video><figcaption><b>Panda · 1 cube</b><span>0.121 s · <span class="x">6.11× faster</span></span></figcaption></figure>
+        <figure class="vt"><video class="rv" src="media/panda-2-cubes.mp4" poster="media/panda-2-cubes.jpg" muted loop playsinline preload="metadata" aria-label="Panda · 2 cubes: real robot following a ParaCpp path"></video><figcaption><b>Panda · 2 cubes</b><span>0.119 s · <span class="x">7.19× faster</span></span></figcaption></figure>
+        <figure class="vt"><video class="rv" src="media/panda-flappy-bird.mp4" poster="media/panda-flappy-bird.jpg" muted loop playsinline preload="metadata" aria-label="Panda · Flappy-bird: real robot following a ParaCpp path"></video><figcaption><b>Panda · Flappy-bird</b><span>0.120 s · <span class="x">8.01× faster</span></span></figcaption></figure>
+        <figure class="vt w"><video class="rv" src="media/ffw-single-circle.mp4" poster="media/ffw-single-circle.jpg" muted loop playsinline preload="metadata" aria-label="FFW-SG2 single arm · Circle: real robot following a ParaCpp path"></video><figcaption><b>FFW-SG2 single arm · Circle</b><span>0.197 s · <span class="x">12.54× faster</span></span></figcaption></figure>
+        <figure class="vt w last"><video class="rv" src="media/ffw-dual-two-diagrams.mp4" poster="media/ffw-dual-two-diagrams.jpg" muted loop playsinline preload="metadata" aria-label="FFW-SG2 dual arm · Two diagrams: real robot following a ParaCpp path"></video><figcaption><b>FFW-SG2 dual arm · Two diagrams</b><span>0.171 s · <span class="x">23.01× faster</span></span></figcaption></figure>
+      </div>
+      <p class="cap">Real robots executing ParaCpp paths on five of the benchmarks. Obstacles (green) and target end-effector paths (red) are drawn over the footage. Times are ParaCpp’s mean time to the first feasible path (Table I); speedups are against CppFlow.</p>
+      <div class="bsum">
+        <div><b>8.63×</b><span>mean speedup over CppFlow across the 15 tasks, up to 23.01× on the FFW-SG2 dual arm</span></div>
+        <div><b>100%</b><span>success on every task, 100 trials each with a 60 s budget</span></div>
+        <div><b>13 / 13</b><span>tasks solved by TORM where ParaCpp is also faster; TORM finds no path on the other two</span></div>
+      </div>
+      <div class="spd" id="spd" role="img" aria-label="Speedup of ParaCpp over CppFlow on each of the 15 benchmarks, from 5.27 to 23.01 times, mean 8.63 times"></div>
+      <p class="cap">Speedup is CppFlow’s mean time to the first feasible path divided by ParaCpp’s (Table I); the dashed line is the mean. On the 13 Panda and Fetch benchmarks alone, the mean is 7.22× and the maximum 12.88×. In 60 s anytime trials, ParaCpp finds shorter paths than CppFlow with equal or lower MJAC on 14 of the 15 tasks, Panda–flappy-bird being the exception; against TORM, path length is lower on 10 and MJAC on 9 of the 12 tasks where TORM finds a path.</p>
+    </div>
+
+    <div class="sub g1" id="humanoid">
+      <figure class="pic"><video class="rv" src="media/g1-humanoid.mp4" poster="media/g1-humanoid.jpg" muted loop playsinline preload="metadata" aria-label="Unitree G1 humanoid lifting its right foot while both hands follow circles"></video><figcaption>Simulation of a ParaCpp path</figcaption></figure>
+      <div>
+        <h3>A 29-DoF humanoid, solved in every trial</h3>
+        <p class="small">Unitree G1 raises its right foot by 15 cm while both hands follow circles. Targets are expressed in the left stance-foot frame, and extra residuals keep the projected center of mass inside the support polygon with a 10 mm margin. Success within each budget, 100 trials per planner:</p>
+        <div class="srb" id="g1-sr"></div>
+        <div class="scroller"><table class="mt" style="margin-top:16px;min-width:360px">
+          <thead><tr><th>Planner</th><th>First valid (s)</th><th>Median (s)</th></tr></thead>
+          <tbody><tr><td>CppFlow</td><td>3.775 <span class="muted">± 1.509</span></td><td>3.41</td></tr><tr class="me"><td>ParaCpp</td><td>4.068 <span class="muted">± 4.456</span></td><td>2.55</td></tr></tbody>
+        </table></div>
+        <p class="cap">Times are over successful trials. CppFlow runs out of GPU memory during the dynamic program in 31 of 100 trials, and TORM solves none within 60 s.</p>
+      </div>
+    </div>
+
+    <div class="sub" id="ablation">
+      <div class="col">
+        <h3>Collision checking is where parallelism pays most</h3>
+        <p class="small">Each setting runs collision checking (CC), the minimax DP or the LM updates serially on one CUDA thread; IKFlow inference and transition evaluation stay parallel. Planning time is normalized by the fully parallel mean on each of five benchmarks. Select a benchmark to follow it.</p>
+      </div>
+      <div class="inst">
+        <div class="seg" role="group" aria-label="Benchmark" id="abl-pick" style="margin-bottom:16px"></div>
+        <div class="abl2" id="abl2"></div>
+        <p class="readout" id="abl2-read" aria-live="polite"></p>
+      </div>
+      <p class="cap">Bars are the means across benchmarks reported in the paper. Per-benchmark markers are read from Fig. 5.</p>
+    </div>
+
+    <div class="sub" id="memory">
+      <div class="col">
+        <h3>Less GPU memory, from the reformulation itself</h3>
+        <p class="small">Peak GPU memory, end to end, over 50 trials per planner. CppFlow-MR is CppFlow with ParaCpp’s block-tridiagonal smoothness update and without the intermediate tensors of CppFlow’s graph search, still written only with PyTorch tensor operations. It uses about as much memory as ParaCpp, so the savings do not depend on custom CUDA kernels. Across all 16 benchmarks, ParaCpp uses about 29–71% less peak memory than CppFlow; the four below show 32–53%.</p>
+      </div>
+      <div class="twocol" style="margin-top:20px">
+        <div class="inst">
+          <div class="inst-head"><span class="lbl">Peak memory on four benchmarks</span></div>
+          <div class="legend" aria-hidden="true"><span><i class="sq" style="background:var(--graphite)"></i>CppFlow</span><span><i class="sq" style="background:var(--blue-soft)"></i>CppFlow-MR</span><span><i class="sq" style="background:var(--blue)"></i>ParaCpp</span></div>
+          <div class="memA" id="memA"></div>
+        </div>
+        <div class="inst">
+          <div class="inst-head">
+            <span class="lbl" id="memB-title">Scaling</span>
+            <div class="seg" role="group" aria-label="Stage" id="memB-pick"></div>
+          </div>
+          <div class="legend" aria-hidden="true"><span><i class="ln" style="border-color:var(--graphite)"></i>CppFlow</span><span><i class="ln" style="border-color:var(--blue)"></i>ParaCpp</span><span><i class="ln solid"></i>Fetch Full–Circle</span><span><i class="ln dash"></i>G1</span></div>
+          <svg id="memB" class="chart" role="img" aria-label="Memory scaling chart"></svg>
+          <p class="readout" id="memB-read" aria-live="polite"></p>
+        </div>
+      </div>
+      <p class="cap">Values read from Fig. 6. In the scaling chart CppFlow-MR overlaps ParaCpp and is left out; one CppFlow point on Fetch Full–Circle at <span class="m" data-tex="N = 100">N = 100</span> is hidden in the figure and also left out. For G1, CppFlow runs out of memory at <span class="m" data-tex="K = 475">K = 475</span> and <span class="m" data-tex="N = 1{,}600">N = 1,600</span>, where CppFlow-MR and ParaCpp still succeed.</p>
+      <div class="inst calc" style="margin-top:28px">
+        <div class="inst-head"><span class="lbl">Normal-matrix storage</span></div>
+        <div class="seg" role="group" aria-label="Robot" id="calc-robot"></div>
+        <label for="calc-n" class="sans small" style="display:block;margin-top:16px">Waypoints <span class="m" data-tex="N">N</span> = <output id="calc-n-out" for="calc-n"></output></label>
+        <input id="calc-n" type="range" min="0" max="7" step="1" value="3">
+        <div class="calc-rows" id="calc-out"></div>
+        <p class="cap" style="margin-top:12px">Why the reformulation saves memory: normal-matrix storage only, at 4 bytes per entry. The charts above are measured end-to-end peak memory.</p>
+      </div>
+    </div>
+
+    <div class="duo">
+    <div class="sub" id="start-pose">
+      <div class="col">
+        <h3>Planning from a fixed start configuration</h3>
+        <p class="small">Fetch Full–Circle (8 DoF, 295 waypoints, four obstacles) with 100 start configurations that satisfy the first-waypoint constraints, not filtered for full-path feasibility. Every planner is evaluated under <span class="m" data-tex="q_0 = q_s"><i>q</i><sub>0</sub> = <i>q</i><sub>s</sub></span>; CppFlow does not constrain <span class="m" data-tex="q_0"><i>q</i><sub>0</sub></span> during LM refinement, so its <span class="m" data-tex="q_0"><i>q</i><sub>0</sub></span> is replaced by <span class="m" data-tex="q_s"><i>q</i><sub>s</sub></span> before validation. Each square is one start.</p>
+      </div>
+      <div class="inst">
+        <div class="inst-head">
+          <span class="lbl">Solved start configurations</span>
+          <div class="seg" role="group" aria-label="Time budget" id="wf-budget">
+            <button type="button" data-b="2" aria-pressed="true">Within 2 s</button>
+            <button type="button" data-b="60" aria-pressed="false">Within 60 s</button>
+          </div>
+        </div>
+        <div class="waffles" id="wf"></div>
+      </div>
+      <p class="cap">Squares are sorted, not matched to specific start poses. First-valid times are means ± standard deviations over solved starts.</p>
+    </div>
+
+    <div class="sub" id="schedules">
+      <div class="col">
+        <h3>Which latent schedule helps, and when</h3>
+        <p class="small">Five sampling schemes in the same ParaCpp pipeline (1,000 starts, same seeds, <span class="m" data-tex="K = 175">K = 175</span>). Anchor-to-prior finds feasible paths fastest: at 200 ms it solves 90% of starts, versus 85% for prior-only, 81% for fixed-anchor spread, 76% for per-waypoint resampling and 22% for CppFlow sampling. Its gap to prior-only narrows to 2 points at 300 ms, so start-aware scheduling helps most under short budgets.</p>
+      </div>
+      <div class="inst">
+        <div class="inst-head"><span class="lbl">Start configurations solved by planning time</span><span class="sans small muted" id="cdf-t"></span></div>
+        <svg id="cdf" class="chart" role="img" aria-label="Cumulative success rate by planning time for five sampling schemes"></svg>
+        <ul class="lg" id="cdf-lg"></ul>
+      </div>
+      <p class="cap">Curves traced from Fig. 7, planning time on a log scale; values on the 200 ms line are the paper’s. Fixed-anchor spread leads prior-only at the shortest budgets but falls behind by 200 ms and saturates lower (82% vs 88%), which favors shifting toward the prior over widening the spread alone. Per-waypoint resampling trails, so keeping one noise direction per candidate still matters with DP path selection. Hover or touch to read all five values at one time.</p>
+    </div>
+    </div>
+
+    <div class="sub" id="replanning">
+      <div class="col">
+        <h3>Replanning around a moving obstacle</h3>
+        <p class="small">The end-effector repeatedly follows the circle while a 4 cm cuboid moves 0.35 m back and forth at 0.07 m/s, pausing 1 s at each end. Each request spans up to 37 waypoints and starts from the configuration about 100 ms ahead on the current path, with a 2 s budget and the obstacle pose at request time. Ten paired 120 s sessions with matched initial configurations.</p>
+      </div>
+      <div class="metrics">
+        <div class="metric"><h4>Laps completed in 120 s</h4>
+          <div class="pb"><span class="who">ParaCpp</span><div class="tr"><i class="par" style="width:81.1%"></i><span style="left:calc(81.1% + 8px)">10.54</span></div>
+          <span class="who">CppFlow</span><div class="tr"><i class="cpp" style="width:10.2%"></i><span style="left:calc(10.2% + 8px)">1.32</span></div></div></div>
+        <div class="metric"><h4>Replans accepted within 100 ms</h4>
+          <div class="pb"><span class="who">ParaCpp</span><div class="tr"><i class="par" style="width:80.9%"></i><span style="left:calc(80.9% + 8px)">98.6%</span></div>
+          <span class="who">CppFlow</span><div class="tr"><i class="cpp" style="width:0%"></i><span style="left:8px">0%</span></div></div></div>
+        <div class="metric"><h4>Time spent stationary (lower is better)</h4>
+          <div class="pb"><span class="who">ParaCpp</span><div class="tr"><i class="par" style="width:9.8%"></i><span style="left:calc(9.8% + 8px)">11.9%</span></div>
+          <span class="who">CppFlow</span><div class="tr"><i class="cpp" style="width:77.4%"></i><span style="left:calc(77.4% + 8px)">94.4%</span></div></div></div>
+      </div>
+      <p class="cap">Laps are means ± 0.48 (ParaCpp) and ± 0.15 (CppFlow); ParaCpp leads in every pair. Acceptance counts requests whose start configuration is collision-free. At each transition the robot runs a path revalidated against the latest obstacle pose, or waits. CppFlow uses its start-conditioned sampling with <span class="m" data-tex="q_0"><i>q</i><sub>0</sub></span> replaced by <span class="m" data-tex="q_s"><i>q</i><sub>s</sub></span> before validation.</p>
+    </div>
+
+    <div class="sub" id="policy">
+      <div class="col">
+        <h3>Planning for policy-generated action chunks</h3>
+        <p class="small">Paired offline replays of 80 Cartesian action-chunk requests issued during robot motion by SPOT, an object-centric diffusion policy trained on 100 demonstrations of the RLBench meat-off-grill task, three seeds each and a 2 s budget, for 240 trials per planner. The policy predicts pose changes relative to the current pose, so each chunk starts at the end-effector pose of <span class="m" data-tex="q_s"><i>q</i><sub>s</sub></span>. Chunks average 29.9 waypoints.</p>
+      </div>
+      <div class="facts" style="max-width:980px">
+        <div><b>98.8%</b><span>of trials (237 of 240) meet the 150 ms deadline with ParaCpp, policy inference included, versus 55.4% (133 of 240) with CppFlow</span></div>
+        <div><b>23.8 ms</b><span>mean ParaCpp planning time (± 6.0), versus 118.6 ± 33.2 ms; 42.1 and 136.9 ms with policy inference</span></div>
+        <div><b>98.8%</b><span>of the 240 trials succeed with ParaCpp, versus 94.2% with CppFlow</span></div>
+      </div>
+      <figure class="fig8">
+        <img src="data:image/webp;base64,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" alt="Simulated arm following Cartesian action chunks generated by the SPOT policy over a grill scene; red spheres mark chunk transition points.">
+        <figcaption class="cap">From Fig. 9. Red spheres mark chunk transitions.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="citation">
+  <div class="wrap">
+    <div class="col">
+      <div class="bibhead"><h2 style="margin:0">Citation</h2><button class="ghostbtn" id="bib-copy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy BibTeX</span></button></div>
+<pre class="bib" id="bib">@misc{paracpp2026,
+  title     = {ParaCpp: GPU-Parallel Cartesian Path Planning},
+  author    = {Anonymous},
+  year      = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">Interactive figures are computed in your browser from the paper’s equations and tables. Values read from the paper’s figures are marked as such in their captions.</div>
+</footer>
+
+<script>
+{
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const txt = (parent, x, y, s, attrs) => { const t = el("text", Object.assign({x: x, y: y}, attrs || {}), parent); t.textContent = s; return t; };
+const wrapAng = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI; return a; };
+const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const $ = id => document.getElementById(id);
+const escT = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const M = (tex, fb, display) => `<span class="m" data-tex="${escT(tex)}"${display ? " data-display" : ""}>${fb === undefined ? escT(tex) : fb}</span>`;
+window.texify = root => {
+  const MJ = window.MathJax;
+  if (!root || !MJ || typeof MJ.tex2svgPromise !== "function") return;
+  root.querySelectorAll("[data-tex]:not([data-tx])").forEach(node => {
+    node.setAttribute("data-tx", "1");
+    MJ.tex2svgPromise(node.dataset.tex, {display: node.hasAttribute("data-display")})
+      .then(out => { node.replaceChildren(out); node.classList.add("tx"); })
+      .catch(() => node.removeAttribute("data-tx"));
+  });
+};
+const texify = root => window.texify(root);
+const segButtons = (wrap, items, onPick, current) => items.map(it => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = it.label; b.dataset.k = it.k;
+  b.setAttribute("aria-pressed", String(it.k === current));
+  b.addEventListener("click", () => { wrap.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); onPick(it.k); });
+  wrap.appendChild(b);
+  return b;
+});
+
+/* ---------- Visual: collision detection, all configurations at once ---------- */
+{
+  const svg = $("cc-svg"), read = $("cc-read");
+  const NW = 12, NK = 6, TOTAL = NW * NK;
+  const hitAt = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) < 0.2; };
+  let checked = 0, steps = 0, mode = "par", timer = null;
+  let dots = [];
+  const paint = () => {
+    dots.forEach((d, idx) => d.c.setAttribute("class", idx < checked ? (d.bad ? "cc-bad" : "cc-ok") : "cc-dot"));
+    const done = checked >= TOTAL;
+    if (!steps) read.textContent = "Ready.";
+    else if (mode === "par") read.innerHTML = done ? `All ${TOTAL} configurations checked in <b>1 step</b>.` : "Checking…";
+    else read.innerHTML = done ? `<b>${TOTAL} steps</b> on one thread. Serial collision checking slows planning 40.34× on average.` : `<b>${steps}</b> of ${TOTAL} steps…`;
+  };
+  const draw = () => {
+    const W = svg.clientWidth || 520, H = 230;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px";
+    svg.textContent = "";
+    const m = {l: 30, r: 8, t: 8, b: 30};
+    const gx = (W - m.l - m.r) / NW, gy = (H - m.t - m.b) / NK, r = Math.max(4, Math.min(gx, gy) * 0.22);
+    dots = [];
+    for (let i = 0; i < NW; i++) for (let k = 0; k < NK; k++)
+      dots.push({c: el("circle", {cx: m.l + gx * (i + 0.5), cy: m.t + gy * (k + 0.5), r: r, "stroke-width": 1.5}, svg), bad: hitAt(i, k)});
+    el("path", {d: `M${m.l} ${H - 16} H${W - m.r - 4} m-6 -4 l6 4 l-6 4`, fill: "none", "stroke-width": 1.3, style: "stroke:var(--muted)"}, svg);
+    txt(svg, m.l, H - 2, "waypoints (N)", {});
+    el("path", {d: `M14 ${H - m.b} V${m.t + 4} m-4 6 l4 -6 l4 6`, fill: "none", "stroke-width": 1.3, style: "stroke:var(--muted)"}, svg);
+    const t = txt(svg, 8, (H - m.b + m.t) / 2 + 4, "candidates (K)", {"text-anchor": "middle"});
+    t.setAttribute("transform", `rotate(-90 8 ${(H - m.b + m.t) / 2 + 4})`);
+    paint();
+  };
+  const run = which => {
+    mode = which; if (timer) clearInterval(timer);
+    checked = 0; steps = 0; paint();
+    if (reduceMotion){ checked = TOTAL; steps = which === "par" ? 1 : TOTAL; paint(); return; }
+    if (which === "par") timer = setTimeout(() => { checked = TOTAL; steps = 1; paint(); }, 350);
+    else timer = setInterval(() => { checked++; steps++; paint(); if (checked >= TOTAL) clearInterval(timer); }, 45);
+  };
+  segButtons($("cc-mode"), [{k: "par", label: "All at once (GPU)"}, {k: "ser", label: "One thread"}], run, "par");
+  const ccResize = new ResizeObserver(() => draw()); ccResize.observe(svg);
+  if ("IntersectionObserver" in window){
+    let seen = false;
+    const ccSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !seen){ seen = true; run("par"); ccSeen.disconnect(); } }), {threshold: 0.4});
+    ccSeen.observe(svg);
+  } else run("par");
+}
+
+/* ---------- Visual: layered graph and minimax DP ---------- */
+{
+  const svg = $("ds-svg"), read = $("ds-read");
+  const L = 4, C = 3, LAM = 1.5, ROW = "ABC";
+  const HUE = ["var(--s1)", "var(--s2)", "var(--s3)"];
+  const rnd = mulberry32(91);
+  const bad = [], cost = [], edge = [];
+  for (let i = 0; i < L; i++){ bad.push([]); cost.push([]); for (let k = 0; k < C; k++){ const b = rnd() < 0.2; bad[i].push(b); cost[i].push(b ? LAM : 0); } }
+  for (let i = 0; i < L - 1; i++){ edge.push([]); for (let a = 0; a < C; a++){ edge[i].push([]); for (let b = 0; b < C; b++) edge[i][a].push(0.1 + rnd()); } }
+  // Eq. (8): D[i][b] = c[i][b] + min_a max(D[i-1][a], e[i-1][a][b])
+  const D = [cost[0].slice()], P = [[]], V = [[]];
+  for (let i = 1; i < L; i++){
+    D.push([]); P.push([]); V.push([]);
+    for (let b = 0; b < C; b++){
+      let best = Infinity, arg = 0; const vals = [];
+      for (let a = 0; a < C; a++){ const v = Math.max(D[i - 1][a], edge[i - 1][a][b]); vals.push(v); if (v < best){ best = v; arg = a; } }
+      D[i].push(cost[i][b] + best); P[i].push(arg); V[i].push(vals);
+    }
+  }
+  let last = 0; D[L - 1].forEach((v, b) => { if (v < D[L - 1][last]) last = b; });
+  const path = [last]; for (let i = L - 1; i > 0; i--) path.unshift(P[i][path[0]]);
+  // stages: 0 graph · 1 edge costs e · waypoint i: 2i compare max(D, e), 2i+1 keep and store D · FINAL backtrack
+  const FINAL = 2 * L;
+  let stage = 0, timer = null, pick = null, stepBtns = [];
+  const STEPS = FINAL + 1;
+  const cmpLayer = () => (stage >= 2 && stage < FINAL && stage % 2 === 0) ? stage / 2 : 0;
+  const keptUpTo = () => stage >= FINAL ? L - 1 : (stage >= 3 ? Math.floor((stage - 1) / 2) : 0);
+  const keepLayer = () => (stage >= 3 && stage < FINAL && stage % 2 === 1) ? (stage - 1) / 2 : 0;
+  const f2 = v => v === 0 ? "0" : v.toFixed(2);
+  const label = () => {
+    if (pick){
+      const [i, b] = pick, best = P[i][b];
+      return `Candidate ${ROW[b]} at waypoint ${i + 1} compares max(D, e) over waypoint ${i} and keeps ${ROW[best]}: ${f2(V[i][b][best])}, so D = ${f2(D[i][b])}.`;
+    }
+    if (stage === 0) return `${L} waypoints × ${C} IK candidates (A–C). Red rings are colliding candidates, with penalty c = ${LAM}. Costs and the penalty are example values.`;
+    if (stage === 1) return `Transition evaluation: one GPU thread per edge computes its cost e, all ${(L - 1) * C * C} at once.`;
+    if (stage >= FINAL) return `Start from the smallest D at waypoint ${L} (${f2(D[L - 1][last])}) and follow the kept edges back: that is the initial path. Select any candidate to see its comparison.`;
+    const i = cmpLayer();
+    if (i) return `Minimax DP at waypoint ${i + 1}: one warp per candidate, all at the same time. Its 32 lanes split the predecessors (lane t reads t, t + 32, …), so at K = 175 every lane computes max(D, e) for 5–6 of them.`;
+    return `A warp-level argmin picks the best predecessor, and D, node penalty included, is stored with its index. Then the next waypoint.`;
+  };
+  const draw = () => {
+    const cw = svg.clientWidth || 520, W = Math.max(cw, 500), GH = 250, H = GH + 90;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = (H * cw / W) + "px";
+    svg.textContent = "";
+    const defs = el("defs", {}, svg);
+    const mk = (id, color) => { const mm = el("marker", {id: id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto"}, defs); el("path", {d: "M0 0 L10 5 L0 10 z", style: `fill:${color}`}, mm); };
+    mk("ds-ar-blue", "var(--blue)"); mk("ds-ar-gray", "var(--graphite)");
+    HUE.forEach((c, k) => mk("ds-ar-" + k, c));
+    const m = {l: 36, r: 24, t: 34, b: 38}, R = 14;
+    const X = i => m.l + i * (W - m.l - m.r) / (L - 1), Y = k => m.t + k * (GH - m.t - m.b) / (C - 1);
+    const line = (i, a, b, style, w, mark) => {
+      const x1 = X(i - 1), y1 = Y(a), x2 = X(i), y2 = Y(b);
+      const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+      const at = {x1: x1 + ux * R, y1: y1 + uy * R, x2: x2 - ux * (R + 2), y2: y2 - uy * (R + 2), "stroke-width": w, style: style};
+      if (mark) at["marker-end"] = `url(#${mark})`;
+      el("line", at, svg);
+    };
+    const tags = [];
+    const tag = (i, a, b, v, win) => {
+      const x1 = X(i - 1), y1 = Y(a), x2 = X(i), y2 = Y(b), t = [0.27, 0.5, 0.73][b];
+      tags.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + 4, f2(v), win]);
+    };
+    for (let i = 0; i < L; i++) txt(svg, i === 0 ? X(i) - R : i === L - 1 ? X(i) + R : X(i), 14, `waypoint ${i + 1}`, {"text-anchor": i === 0 ? "start" : i === L - 1 ? "end" : "middle", style: "fill:var(--ink-2);font-weight:600"});
+    for (let k = 0; k < C; k++) txt(svg, 8, Y(k) + 4, ROW[k], {style: "fill:var(--muted);font-weight:600"});
+    const kept = keptUpTo(), cmp = cmpLayer(), keep = keepLayer();
+    // edge costs e on every edge not yet processed (no direction)
+    if (stage >= 1 && !pick) for (let i = kept + 1; i < L; i++) if (i !== cmp) for (let a = 0; a < C; a++) for (let b = 0; b < C; b++){
+      line(i, a, b, "stroke:var(--blue-soft)", 1.3);
+      if (stage < FINAL) tag(i, a, b, edge[i - 1][a][b], false);
+    }
+    // kept edges, arrow into each candidate
+    for (let i = 1; i <= kept; i++) for (let b = 0; b < C; b++){
+      const onPath = stage >= FINAL && !pick && path[i] === b && path[i - 1] === P[i][b];
+      const fresh = i === keep && !pick;
+      line(i, P[i][b], b, onPath ? "stroke:var(--blue)" : fresh ? `stroke:${HUE[b]}` : `stroke:var(--graphite);opacity:${pick ? .3 : .7}`, onPath ? 4 : fresh ? 2.6 : 1.5, onPath ? "ds-ar-blue" : fresh ? "ds-ar-" + b : "ds-ar-gray");
+      if (fresh) tag(i, P[i][b], b, V[i][b][P[i][b]], true);
+    }
+    // every candidate compares its incoming edges: max(D, e), one color per warp
+    if (cmp && !pick) for (let b = 0; b < C; b++) for (let a = 0; a < C; a++){
+      line(cmp, a, b, `stroke:${HUE[b]}`, a === P[cmp][b] ? 2.6 : 1.6, "ds-ar-" + b);
+      tag(cmp, a, b, V[cmp][b][a], a === P[cmp][b]);
+    }
+    if (pick){
+      const [i, b] = pick, best = P[i][b];
+      for (let a = 0; a < C; a++){ line(i, a, b, `stroke:${HUE[b]}`, a === best ? 2.8 : 1.6, "ds-ar-" + b); tag(i, a, b, V[i][b][a], a === best); }
+    }
+    if (stage === 1 && !pick) tags.forEach(([x, y]) => el("rect", {x: x - 19, y: y - 8.5, width: 6.5, height: 6.5, rx: 1.4, style: "fill:var(--s4)"}, svg));
+    tags.forEach(([x, y, s, win]) => txt(svg, x, y, s, {"text-anchor": "middle", style: `font-size:11.5px;font-weight:${win ? 750 : 500};fill:${win ? "var(--ink)" : "var(--ink-2)"};paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round`}));
+    // nodes, with D once computed
+    for (let i = 0; i < L; i++) for (let k = 0; k < C; k++){
+      const onPath = stage >= FINAL && !pick && path[i] === k;
+      const hasD = stage >= 2 && i <= Math.max(kept, 0) || (pick && i < pick[0]);
+      const active = (cmp && i === cmp) || (pick && i === pick[0] && k === pick[1]);
+      let st = `fill:var(--paper);stroke:${bad[i][k] ? "var(--path)" : "var(--graphite)"}`;
+      if (hasD) st = `fill:var(--blue-tint);stroke:${bad[i][k] ? "var(--path)" : "var(--graphite)"}`;
+      if (active) st = `fill:var(--paper);stroke:${HUE[k]}`;
+      if (onPath) st = "fill:var(--blue);stroke:var(--blue)";
+      el("circle", {cx: X(i), cy: Y(k), r: R, "stroke-width": active ? 3.2 : 2.2, style: st}, svg);
+      const showD = hasD || (pick && i === pick[0] && k === pick[1]) || stage >= FINAL;
+      if (showD) txt(svg, X(i), Y(k) + 4, f2(D[i][k]), {"text-anchor": "middle", style: `font-size:10.5px;font-weight:650;fill:${onPath ? "#fff" : "var(--ink)"}`});
+      if (i > 0){
+        const hit = el("circle", {cx: X(i), cy: Y(k), r: 20, fill: "transparent", style: "cursor:pointer"}, svg);
+        hit.addEventListener("click", () => { stop(); stage = FINAL; pick = (pick && pick[0] === i && pick[1] === k) ? null : [i, k]; draw(); });
+      }
+    }
+    // ---- GPU threads for this step ----
+    const by = GH + 6;
+    el("line", {x1: 8, x2: W - 8, y1: by, y2: by, style: "stroke:var(--rule)"}, svg);
+    const small = (x, y, s, anchor, extra) => txt(svg, x, y, s, {"text-anchor": anchor || "start", style: "font-size:10.5px;fill:var(--ink-2);" + (extra || "")});
+    const cellR = (x, y, sz, fill, stroke, op) => el("rect", {x: x, y: y, width: sz, height: sz, rx: 1.6, "stroke-width": 1, style: `fill:${fill};stroke:${stroke};opacity:${op === undefined ? 1 : op}`}, svg);
+    const warpTag = (i, k) => {
+      const x = X(i), y = Y(k) + R + 10;
+      el("rect", {x: x - 20, y: y - 7.5, width: 40, height: 15, rx: 7.5, "stroke-width": 1.4, style: `fill:var(--paper);stroke:${HUE[k]}`}, svg);
+      txt(svg, x, y + 3.5, "1 warp", {"text-anchor": "middle", style: "font-size:9.5px;font-weight:650;fill:var(--ink)"});
+    };
+    if (pick) warpTag(pick[0], pick[1]);
+    else if (cmp) for (let k = 0; k < C; k++) warpTag(cmp, k);
+    // unit statements: 1 edge = 1 thread, 1 configuration = 1 warp
+    const cube = (x, y, s) => el("rect", {x: x, y: y, width: s, height: s, rx: 1.6, style: "fill:var(--s4)"}, svg);
+    const big = (x, y, s, anchor) => txt(svg, x, y, s, {"text-anchor": anchor || "start", style: "font-size:13px;font-weight:650;fill:var(--ink)"});
+    const cy = by + 34;
+    const edgeEq = () => {
+      const x = W / 2 - 92;
+      el("line", {x1: x, y1: cy, x2: x + 34, y2: cy, "stroke-width": 2, style: "stroke:var(--blue-soft)"}, svg);
+      big(x + 44, cy + 4, "1 edge  =");
+      cube(x + 116, cy - 6, 12);
+      big(x + 136, cy + 4, "1 thread");
+      small(W / 2, cy + 26, `all ${(L - 1) * C * C} edges at once`, "middle", "fill:var(--muted)");
+    };
+    const warpEq = (b, note) => {
+      const x = W / 2 - 150;
+      el("circle", {cx: x + 10, cy: cy, r: 10, "stroke-width": 2.4, style: `fill:var(--paper);stroke:${b === null ? "var(--graphite)" : HUE[b]}`}, svg);
+      big(x + 28, cy + 4, "1 configuration  =");
+      const gx = x + 160;
+      for (let t = 0; t < 5; t++) cube(gx + t * 11, cy - 5, 9);
+      small(gx + 61, cy + 3, "⋯", "start", "font-size:13px;fill:var(--ink-2)");
+      cube(gx + 76, cy - 5, 9);
+      el("path", {d: `M${gx} ${cy + 9} v4 H${gx + 85} v-4`, fill: "none", "stroke-width": 1.2, style: "stroke:var(--ink-2)"}, svg);
+      small(gx + 42.5, cy + 24, "32", "middle", "font-weight:650;fill:var(--ink)");
+      big(gx + 96, cy + 4, "1 warp");
+      small(W / 2, cy + 44, note, "middle", "fill:var(--muted)");
+    };
+    if (pick) warpEq(pick[1], `${ROW[pick[1]]}: argmin within its warp, D = ${f2(D[pick[0]][pick[1]])} stored with the kept edge`);
+    else if (stage === 0) small(W / 2, by + 44, "Each step shows which GPU unit does the work.", "middle", "fill:var(--muted)");
+    else if (stage === 1) edgeEq();
+    else if (stage >= FINAL) small(W / 2, by + 44, "Backtracking reads the stored predecessors once, from the best final candidate.", "middle", "fill:var(--muted)");
+    else if (cmp) warpEq(null, `all ${C} configurations at once; lanes split the predecessors`);
+    else warpEq(null, "argmin within each warp; D stored with the kept edge");
+    read.textContent = pick ? label() : `Step ${stage + 1} of ${STEPS}. ` + label();
+    stepBtns.forEach((bt, s) => bt.setAttribute("aria-pressed", String(!pick && s === stage)));
+  };
+  const playBtn = $("ds-play");
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+  const setPlayLabel = () => { playBtn.innerHTML = timer ? ICON_PAUSE + "Pause" : ICON_PLAY + (stage >= FINAL && !pick ? "Replay" : "Play"); };
+  const stop = () => { if (timer){ clearInterval(timer); timer = null; } setPlayLabel(); };
+  const go = s => { stop(); pick = null; stage = Math.max(0, Math.min(FINAL, s)); draw(); setPlayLabel(); };
+  const start = () => {
+    pick = null;
+    if (reduceMotion){ stage = FINAL; draw(); setPlayLabel(); return; }
+    if (stage >= FINAL) stage = 0;
+    draw();
+    timer = setInterval(() => { stage++; draw(); if (stage >= FINAL) stop(); }, 3200);
+    setPlayLabel();
+  };
+  stepBtns = Array.from({length: STEPS}, (_, s) => {
+    const bt = document.createElement("button"); bt.type = "button"; bt.textContent = String(s + 1);
+    bt.setAttribute("aria-label", `Step ${s + 1}`);
+    bt.addEventListener("click", () => go(s));
+    $("ds-steps").appendChild(bt); return bt;
+  });
+  playBtn.addEventListener("click", () => timer ? stop() : start());
+  $("ds-prev").addEventListener("click", () => go(stage - 1));
+  $("ds-next").addEventListener("click", () => go(stage + 1));
+  setPlayLabel();
+  const dsResize = new ResizeObserver(() => draw()); dsResize.observe(svg);
+  if ("IntersectionObserver" in window){
+    let seen = false;
+    const dsSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !seen){ seen = true; start(); dsSeen.disconnect(); } }), {threshold: 0.3});
+    dsSeen.observe(svg);
+  } else start();
+}
+
+/* ---------- Visual: pose update vs smoothness update ---------- */
+{
+  const svg = $("lm-svg"), read = $("lm-read");
+  const n = 9, rnd = mulberry32(5);
+  const off = Array.from({length: n}, () => [(rnd() - 0.5) * 2, (rnd() - 0.5) * 2]);
+  let mode = "pose", t = 0, raf = null;
+  const draw = () => {
+    const W = svg.clientWidth || 520, H = 200;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px";
+    svg.textContent = "";
+    const m = W < 320 ? 18 : 30;
+    const P = i => { const u = i / (n - 1); return [m + u * (W - 2 * m), H * 0.74 - Math.sin(u * Math.PI) * H * 0.46]; };
+    const amp = Math.min(W, 520) * 0.07;
+    let d = ""; for (let s = 0; s <= 60; s++){ const u = s / 60, x = m + u * (W - 2 * m), y = H * 0.74 - Math.sin(u * Math.PI) * H * 0.46; d += (s ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }
+    el("path", {d: d, fill: "none", "stroke-width": 1.5, "stroke-dasharray": "4 5", style: "stroke:var(--rule)"}, svg);
+    const cur = [];
+    for (let i = 0; i < n; i++){
+      const [x, y] = P(i);
+      const k = mode === "pose" ? 1 - t : 0;
+      cur.push([x + off[i][0] * amp * k, y + off[i][1] * amp * k]);
+      el("path", {d: `M${x - 6} ${y - 6} L${x + 6} ${y + 6} M${x - 6} ${y + 6} L${x + 6} ${y - 6}`, "stroke-width": 2, style: "stroke:var(--path)"}, svg);
+    }
+    if (mode === "joint") for (let i = 0; i + 1 < n; i++){
+      const [x0, y0] = cur[i], [x1, y1] = cur[i + 1];
+      el("path", {d: `M${x0} ${y0} Q${(x0 + x1) / 2} ${Math.min(y0, y1) - 26 * t} ${x1} ${y1}`, fill: "none", "stroke-width": 2.6, style: `stroke:var(--blue);opacity:${t}`}, svg);
+    }
+    if (mode === "pose") cur.forEach(([x, y], i) => { const [tx, ty] = P(i); el("line", {x1: x, y1: y, x2: tx, y2: ty, "stroke-width": 1.4, "stroke-dasharray": "3 3", style: "stroke:var(--graphite);opacity:.7"}, svg); });
+    cur.forEach(([x, y]) => el("circle", {cx: x, cy: y, r: 8, "stroke-width": 2.2, style: mode === "joint" ? "fill:var(--blue);stroke:var(--blue)" : "fill:var(--paper);stroke:var(--ink)"}, svg));
+    read.innerHTML = mode === "pose" ? "<b style=\"color:var(--path)\">×</b> target pose (fixed)&ensp;<b>○</b> current end-effector pose. Every waypoint is corrected at once." : "<b>Smoothness update.</b> Neighbors are coupled, so the whole path is solved together with block PCR, shown below.";
+  };
+  const run = which => {
+    mode = which; if (raf) cancelAnimationFrame(raf);
+    if (reduceMotion){ t = 1; draw(); return; }
+    const start = performance.now();
+    const step = now => { t = Math.min(1, (now - start) / 1100); draw(); if (t < 1) raf = requestAnimationFrame(step); };
+    t = 0; draw(); raf = requestAnimationFrame(step);
+  };
+  $("lm-play").addEventListener("click", () => run("pose"));
+  const lmResize = new ResizeObserver(() => draw()); lmResize.observe(svg);
+  if ("IntersectionObserver" in window){
+    let seen = false;
+    const lmSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !seen){ seen = true; run("pose"); lmSeen.disconnect(); } }), {threshold: 0.4});
+    lmSeen.observe(svg);
+  } else run("pose");
+}
+
+/* ---------- Block PCR: chain of waypoints + zoomable matrix ---------- */
+{
+  const N = 16, n = 8, svg = $("pcr-chain"), read = $("pcr-read"), stats = $("pcr-stats");
+  const STEPS = [{label: "Start", d: 1}, {label: "Round 1", d: 2}, {label: "Round 2", d: 4}, {label: "Round 3", d: 8}, {label: "Round 4", d: 0}];
+  let s = 0, k = 5, timer = null;
+  const partners = (i, d) => d ? [i - d, i + d].filter(j => j >= 0 && j < N) : [];
+  const list = arr => !arr.length ? "no other waypoint" : (arr.length === 1 ? "waypoint " : "waypoints ") + arr.map(j => `<b>${j + 1}</b>`).join(" and ");
+  const drawChain = () => {
+    const W = svg.clientWidth || 600, H = 150;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px";
+    svg.textContent = "";
+    const m = 18, y0 = H - 42;
+    const X = i => m + i * (W - 2 * m) / (N - 1);
+    const lift = d => 16 + 26 * Math.log2(d);
+    const arc = (i, j, d, style, dash, w) => el("path", {d: `M${X(i)} ${y0} Q${(X(i) + X(j)) / 2} ${y0 - 2 * lift(d)} ${X(j)} ${y0}`, fill: "none", "stroke-width": w, "stroke-dasharray": dash, style: style}, svg);
+    const d = STEPS[s].d, pd = s > 0 ? STEPS[s - 1].d : 0;
+    if (d) for (let i = 0; i + d < N; i++) if (i !== k && i + d !== k) arc(i, i + d, d, "stroke:var(--graphite-soft)", "", 1.4);
+    if (pd) partners(k, pd).forEach(j => arc(k, j, pd, "stroke:var(--graphite)", "5 4", 1.6));
+    partners(k, d).forEach(j => arc(k, j, d, "stroke:var(--blue)", "", 2.8));
+    const now = partners(k, d), before = partners(k, pd);
+    for (let i = 0; i < N; i++){
+      let st = "fill:var(--surface);stroke:var(--rule)";
+      if (!d) st = "fill:var(--blue-tint);stroke:var(--blue)";
+      if (before.includes(i)) st = "fill:var(--graphite-soft);stroke:var(--graphite)";
+      if (now.includes(i)) st = "fill:var(--paper);stroke:var(--blue)";
+      if (i === k) st = "fill:var(--blue);stroke:var(--blue)";
+      el("circle", {cx: X(i), cy: y0, r: 9, "stroke-width": 2, style: st}, svg);
+      txt(svg, X(i), y0 + 27, String(i + 1), {"text-anchor": "middle", style: i === k ? "fill:var(--ink);font-weight:700" : ""});
+      const hit = el("circle", {cx: X(i), cy: y0, r: 17, fill: "transparent", style: "cursor:pointer"}, svg);
+      hit.addEventListener("click", () => { k = i; render(); });
+    }
+  };
+
+  /* zoomable matrix: one block -> one row of blocks -> the whole N x N block matrix */
+  const zs = $("pcr-zoom"), zcap = $("pcr-zcap"), U = N * n;
+  const defs = el("defs", {}, zs);
+  [["pz", "var(--surface)"], ["pd", "var(--ink)"], ["po", "var(--blue)"]].forEach(([id, f]) => {
+    const pt = el("pattern", {id: "pcr-" + id, width: 1, height: 1, patternUnits: "userSpaceOnUse"}, defs);
+    el("rect", {x: 0.12, y: 0.12, width: 0.76, height: 0.76, rx: 0.12, style: `fill:${f}`}, pt);
+  });
+  const clipR = el("rect", {}, el("clipPath", {id: "pcr-clip"}, defs));
+  const clipG = el("g", {"clip-path": "url(#pcr-clip)"}, zs);
+  const gm = el("g", {}, clipG);
+  const ov = el("g", {class: "zov"}, zs);
+  let zstage = 0, view = null, zanim = null, ztimer = null;
+  const geom = () => { const S = Math.min(zs.clientWidth || 320, 440), m = 36, P = S - m - 6; return {S, m, P}; };
+  const target = st => st === 0 ? {cx: k * n + n / 2, cy: k * n + n / 2, w: 2.6 * n} : {cx: U / 2, cy: U / 2, w: U};
+  const place = v => { const {m, P} = geom(), sc = P / v.w; gm.setAttribute("transform", `translate(${m + P / 2 - v.cx * sc} ${m + P / 2 - v.cy * sc}) scale(${sc})`); };
+  const drawMatrix = () => {
+    gm.textContent = "";
+    const d = STEPS[s].d;
+    el("rect", {x: 0, y: k * n, width: U, height: n, style: "fill:#ffe27a"}, gm);
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++){
+      const t = a === b ? "pd" : (d && Math.abs(a - b) === d ? "po" : "pz");
+      el("rect", {x: b * n, y: a * n, width: n, height: n, fill: `url(#pcr-${t})`}, gm);
+    }
+    for (let i = 0; i <= N; i++){
+      el("line", {x1: i * n, y1: 0, x2: i * n, y2: U, "vector-effect": "non-scaling-stroke", "stroke-width": i % N ? 1 : 1.5, style: "stroke:var(--graphite-soft)"}, gm);
+      el("line", {x1: 0, y1: i * n, x2: U, y2: i * n, "vector-effect": "non-scaling-stroke", "stroke-width": i % N ? 1 : 1.5, style: "stroke:var(--graphite-soft)"}, gm);
+    }
+    const dim = `fill:var(--paper);transition:opacity .6s;opacity:${zstage === 1 ? 0.8 : 0}`;
+    el("rect", {x: 0, y: 0, width: U, height: k * n, style: dim, class: "zdim"}, gm);
+    el("rect", {x: 0, y: (k + 1) * n, width: U, height: U - (k + 1) * n, style: dim, class: "zdim"}, gm);
+    el("rect", {x: 0, y: k * n, width: U, height: n, fill: "none", "vector-effect": "non-scaling-stroke", "stroke-width": 2, style: "stroke:#e0b400"}, gm);
+  };
+  const SUBD = {1: "\u2081", 2: "\u2082", 4: "\u2084", 8: "\u2088"};
+  const rowLabel = () => { const d = STEPS[s].d; return d ? `waypoint i: \u0394q\u1d62\u208b${SUBD[d]} \u00b7 \u0394q\u1d62 \u00b7 \u0394q\u1d62\u208a${SUBD[d]}` : "waypoint i: \u0394q\u1d62"; };
+  const overlay = () => {
+    ov.textContent = "";
+    const {m, P} = geom(), v = target(zstage), sc = P / v.w;
+    const X = u => m + P / 2 + (u - v.cx) * sc, Y = u => m + P / 2 + (u - v.cy) * sc;
+    const hb = (x1, x2, label) => {
+      const y = m - 8;
+      el("path", {d: `M${x1} ${y + 5} V${y} H${x2} V${y + 5}`, fill: "none", "stroke-width": 1.4, style: "stroke:var(--ink-2)"}, ov);
+      txt(ov, (x1 + x2) / 2, y - 6, label, {"text-anchor": "middle", style: "fill:var(--ink);font-weight:600"});
+    };
+    const vb = (y1, y2, label) => {
+      const x = m - 8;
+      el("path", {d: `M${x + 5} ${y1} H${x} V${y2} H${x + 5}`, fill: "none", "stroke-width": 1.4, style: "stroke:var(--ink-2)"}, ov);
+      const t = txt(ov, x - 6, (y1 + y2) / 2, label, {"text-anchor": "middle", style: "fill:var(--ink);font-weight:600"});
+      t.setAttribute("transform", `rotate(-90 ${x - 6} ${(y1 + y2) / 2})`);
+    };
+    if (zstage === 0){ el("rect", {x: X(k * n) - 1.5, y: Y(k * n) - 1.5, width: n * sc + 3, height: n * sc + 3, rx: 3, fill: "none", "stroke-width": 3, style: "stroke:#e0a800"}, ov); hb(X(k * n), X((k + 1) * n), "n = number of joints"); vb(Y(k * n), Y((k + 1) * n), "n"); }
+    if (zstage === 1){
+      hb(X(0), X(U), "N blocks wide"); vb(Y(k * n), Y((k + 1) * n), "n");
+      const right = k < N / 2, tx = right ? X(U) - 6 : X(0) + 6;
+      txt(ov, tx, Y(k * n + n / 2) + 4, rowLabel(), {"text-anchor": right ? "end" : "start", style: `fill:var(--ink);font-weight:700;font-size:${P < 300 ? 10.5 : 12}px;paint-order:stroke;stroke:#ffe27a;stroke-width:4px;stroke-linejoin:round`});
+    }
+    if (zstage === 2){ hb(X(0), X(U), "N blocks"); vb(Y(0), Y(U), "N blocks"); }
+  };
+  const CAP = [
+    () => `<b>One block</b> is an ${M("n \\times n", "n × n")} grid of numbers, where <i>n</i> is the number of joints. It links the joints of two waypoints. The outlined one is the block of waypoint <i>i</i> itself, inside its row (yellow).`,
+    () => `<b>One row of blocks</b> (yellow) belongs to one waypoint <i>i</i>: its equations for ${M("\\Delta q_i", "Δq<sub>i</sub>")}. It is <i>N</i> blocks wide, but only three blocks are nonzero: its own and its two linked neighbors\u2019. Each round moves the two links farther out, and a link past the end of the path drops out. Fig. 2 calls this a block row, and 4 warps work on it.`,
+    () => `<b>The whole system</b> is ${M("N \\times N", "N × N")} blocks, one row per waypoint, so ${M("Nn \\times Nn", "<i>Nn</i> × <i>Nn</i>")} numbers. Only the colored blocks are nonzero, and only those are stored.`
+  ];
+  const zsize = () => { const {S} = geom(); zs.setAttribute("viewBox", `0 0 ${S} ${S}`); zs.style.height = S + "px"; zs.style.maxWidth = S + "px"; const {m, P} = geom(); clipR.setAttribute("x", m); clipR.setAttribute("y", m); clipR.setAttribute("width", P); clipR.setAttribute("height", P); };
+  const zgo = (st, instant) => {
+    zstage = st;
+    zbtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === st)));
+    zs.querySelectorAll(".zdim").forEach(r => { r.style.opacity = st === 1 ? 0.8 : 0; });
+    zcap.innerHTML = CAP[st](); texify(zcap);
+    zs.setAttribute("aria-label", ["One n by n block of the matrix", "One waypoint's row of blocks", "The whole N by N block matrix"][st]);
+    const to = target(st), from = view || to;
+    if (zanim) cancelAnimationFrame(zanim);
+    ov.style.opacity = 0;
+    if (instant || reduceMotion){ view = to; place(view); overlay(); ov.style.opacity = 1; return; }
+    const t0 = performance.now(), D = 1100, ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    const stepZ = now => {
+      const t = ease(Math.min(1, (now - t0) / D));
+      view = {cx: from.cx + (to.cx - from.cx) * t, cy: from.cy + (to.cy - from.cy) * t, w: Math.exp(Math.log(from.w) + (Math.log(to.w) - Math.log(from.w)) * t)};
+      place(view);
+      if (t < 1) zanim = requestAnimationFrame(stepZ); else { zanim = null; overlay(); ov.style.opacity = 1; }
+    };
+    zanim = requestAnimationFrame(stepZ);
+  };
+  const zstop = () => { if (ztimer){ clearTimeout(ztimer); ztimer = null; } };
+  const zbtns = ["One block", "One row", "Whole matrix"].map((lab, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = lab;
+    b.addEventListener("click", () => { zstop(); zgo(i); });
+    $("pcr-zseg").appendChild(b);
+    return b;
+  });
+  const ztour = () => { zstop(); zgo(0, true); ztimer = setTimeout(() => { zgo(1); ztimer = setTimeout(() => { zgo(2); ztimer = null; }, 3600); }, 2600); };
+
+  const render = () => {
+    const d = STEPS[s].d;
+    const nz = d ? N + 2 * (N - d) : N;
+    const now = partners(k, d);
+    if (s === 0) read.innerHTML = `Each waypoint is linked only to its neighbors. Waypoint <b>${k + 1}</b>: ${list(now)}.`;
+    else if (d) read.innerHTML = `<b>Round ${s}.</b> Every waypoint folds in its linked neighbors at once. Waypoint <b>${k + 1}</b> now links to ${list(now)}.`;
+    else read.innerHTML = `<b>Done.</b> No links left: every waypoint solves its own ${M("n \\times n", "n × n")} system in parallel. 4 rounds for 16 waypoints, 9 for 295.`;
+    stats.innerHTML = `<div><span>Round</span><b>${s} of 4</b></div><div><span>Link distance</span><b>${d || "none"}</b></div><div><span>Nonzero blocks</span><b>${nz} of ${N * N}</b></div>`;
+    stepBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === s)));
+    svg.setAttribute("aria-label", `Round ${s}: waypoint ${k + 1} is linked to ${now.length ? now.map(j => j + 1).join(" and ") : "no other waypoint"}.`);
+    drawChain();
+    drawMatrix();
+    if (zstage === 0 && !ztimer) zgo(1); else zgo(zstage, zstage !== 0 || !view);
+    texify(read);
+  };
+  const stop = () => { if (timer){ clearInterval(timer); timer = null; } };
+  const stepBtns = STEPS.map((st, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = st.label;
+    b.addEventListener("click", () => { stop(); s = i; render(); });
+    $("pcr-steps").appendChild(b);
+    return b;
+  });
+  $("pcr-play").addEventListener("click", () => {
+    stop(); s = 0; render();
+    if (reduceMotion){ s = STEPS.length - 1; render(); return; }
+    timer = setInterval(() => { if (s + 1 < STEPS.length){ s++; render(); } else stop(); }, 1600);
+  });
+  const pcrObserver = new ResizeObserver(() => { drawChain(); zsize(); if (view){ view = zanim ? view : target(zstage); place(view); overlay(); } });
+  pcrObserver.observe(svg); pcrObserver.observe(zs);
+  zsize();
+  drawChain(); drawMatrix(); zgo(0, true);
+  read.innerHTML = `Each waypoint is linked only to its neighbors. Waypoint <b>${k + 1}</b>: ${list(partners(k, 1))}.`;
+  stats.innerHTML = `<div><span>Round</span><b>0 of 4</b></div><div><span>Link distance</span><b>1</b></div><div><span>Nonzero blocks</span><b>${3 * N - 2} of ${N * N}</b></div>`;
+  stepBtns[0].setAttribute("aria-pressed", "true");
+  if ("IntersectionObserver" in window && !reduceMotion){
+    let zSeenOnce = false;
+    const zSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !zSeenOnce){ zSeenOnce = true; ztour(); zSeen.disconnect(); } }), {threshold: 0.6});
+    zSeen.observe(zs);
+  }
+}
+
+/* ---------- Normal-matrix storage calculator ---------- */
+{
+  const ROBOTS = [{k: 7, label: "Panda · 7 DoF"}, {k: 8, label: "Fetch Full · 8"}, {k: 14, label: "FFW dual · 14"}, {k: 29, label: "G1 · 29"}];
+  const NS_ = [50, 100, 200, 295, 400, 553, 800, 1600];
+  let n = 8;
+  const inp = $("calc-n"), out = $("calc-out"), nout = $("calc-n-out");
+  const fmtNum = v => v >= 1e9 ? (v / 1e9).toFixed(2) + " billion" : v >= 1e6 ? (v / 1e6).toFixed(2) + " million" : Math.round(v).toLocaleString("en-US");
+  const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB";
+  const draw = () => {
+    const N = NS_[Number(inp.value)];
+    nout.textContent = N.toLocaleString("en-US");
+    const dense = N * N * n * n, stored = (3 * N - 2) * n * n;
+    const ratio = dense / stored;
+    out.innerHTML =
+      `<div class="cr"><div class="top"><span>Dense, ${M("N^2", "N²")} blocks</span><b>${fmtNum(dense)} entries · ${fmtBytes(dense * 4)}</b></div><div class="bar"><i style="width:100%;background:var(--graphite)"></i></div></div>` +
+      `<div class="cr"><div class="top"><span>Block tridiagonal, ${M("3N-2", "3N − 2")} blocks</span><b>${fmtNum(stored)} entries · ${fmtBytes(stored * 4)}</b></div><div class="bar"><i style="width:max(3px, ${(100 / ratio).toFixed(3)}%);background:var(--blue)"></i></div></div>` +
+      `<p class="calc-big"><b>${ratio >= 100 ? Math.round(ratio) : ratio.toFixed(1)}×</b> fewer entries for ${N.toLocaleString("en-US")} waypoints of ${n} joints</p>`;
+    texify(out);
+  };
+  segButtons($("calc-robot"), ROBOTS, k => { n = k; draw(); }, n);
+  inp.addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- Latent scheduling widget, linked to a planar arm ---------- */
+{
+  /* latent side */
+  const svg = $("lat-svg");
+  const K = 32, N = 295, ZA = 2.0;
+  const X0 = 46, X1 = 588, Y0 = 12, Y1 = 280, ZMAX = 7, ZMIN = -3.5;
+  let TMAX = 1;
+  const px = t => X0 + (X1 - X0) * Math.min(1.02, t / TMAX);
+  const py = z => Y0 + (ZMAX - z) / (ZMAX - ZMIN) * (Y1 - Y0);
+  const invNorm = p => {
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    const pl = 0.02425; let q, r;
+    if (p < pl){ q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p <= 1 - pl){ q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+    q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  };
+  const rng = mulberry32(20261130);
+  const shift = Math.floor(rng() * 4294967296) >>> 0;
+  const vdc = k => { let x = k >>> 0, r = 0; for (let i = 0; i < 32; i++){ r = (r << 1) | (x & 1); x >>>= 1; } return r >>> 0; };
+  const eps = [];
+  for (let k = 0; k < K; k++) eps.push(invNorm((((vdc(k) ^ shift) >>> 0) + 0.5) / 4294967296));
+  const order = eps.map((e, i) => [e, i]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+  const FOLLOW = order[Math.round(0.84 * (K - 1))];
+  const unif = eps.map(() => (rng() * 2 - 1) * 0.25);
+  const g2 = mulberry32(7);
+  const gauss = () => { const u = Math.max(1e-12, g2()), v = g2(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const perwp = [];
+  for (let k = 0; k < K; k++){ const row = []; for (let i = 0; i < N; i++) row.push(gauss()); perwp.push(row); }
+  const SCH = [
+    {k: "ou", label: "Anchor-to-prior (ours)", c: "var(--s1)", tau: true},
+    {k: "prior", label: "Prior-only", c: "var(--s2)", tau: false},
+    {k: "perwp", label: "Per-waypoint ε", c: "var(--s3)", tau: true},
+    {k: "fixed", label: "Fixed-anchor spread", c: "var(--s4)", tau: true}
+  ];
+  const defs = el("defs", {}, svg);
+  el("rect", {x: X0, y: Y0, width: X1 - X0, height: Y1 - Y0}, el("clipPath", {id: "lat-clip"}, defs));
+  [-2, 0, 2, 4, 6].forEach(z => {
+    el("line", {x1: X0, x2: X1, y1: py(z), y2: py(z), class: "axis", "stroke-dasharray": z === 0 ? "" : "2 4"}, svg);
+    txt(svg, X0 - 10, py(z) + 4, String(z), {"text-anchor": "end"});
+  });
+  const axG = el("g", {}, svg);
+  const buildAxis = () => {
+    axG.textContent = "";
+    const ticks = TMAX < 1 ? [0, 0.05, 0.1, 0.15] : [0, 0.25, 0.5, 0.75, 1];
+    ticks.forEach(t => txt(axG, px(t), Y1 + 18, TMAX < 1 ? t.toFixed(2) : t.toFixed(2), {"text-anchor": "middle"}));
+    txt(axG, X1, Y1 + 38, TMAX < 1 ? "waypoint progress i / (N \u2212 1), first 15% of the path" : "waypoint progress i / (N \u2212 1)", {"text-anchor": "end"});
+  };
+  buildAxis();
+  const yl = txt(svg, 12, (Y0 + Y1) / 2, "latent value", {"text-anchor": "middle"});
+  yl.setAttribute("transform", `rotate(-90 12 ${(Y0 + Y1) / 2})`);
+  const lines = el("g", {"clip-path": "url(#lat-clip)"}, svg);
+  const paths = order.map((k, r) => el("path", {class: "lat-line", style: `opacity:${(0.25 + 0.5 * r / (K - 1)).toFixed(2)}`}, lines));
+  const mean = el("path", {class: "mean"}, lines);
+  const follow = el("path", {fill: "none", "stroke-width": 2.6, style: "stroke:var(--ink)"}, lines);
+  const marker = el("line", {y1: Y0, y2: Y1, "stroke-width": 1.5, style: "stroke:var(--ink-2)"}, svg);
+  const mdot = el("circle", {r: 4.5, "stroke-width": 2, style: "fill:var(--paper);stroke:var(--ink)"}, svg);
+  el("circle", {cx: px(0), cy: py(ZA), r: 5.5, class: "anchor"}, svg);
+  txt(svg, px(0) + 10, py(ZA) - 10, "anchor z\u2090 \u2192 q\u209b", {style: "fill:var(--ink)"});
+  let scheme = "ou", tau = 0.25, wi = 0;
+  const rho = i => Math.exp(-(i / (N - 1)) / tau);
+  const sd = i => Math.sqrt(1 - rho(i) ** 2);
+  const z = (k, i) => {
+    switch (scheme){
+      case "ou": return rho(i) * ZA + sd(i) * eps[k];
+      case "prior": return eps[k];
+      case "perwp": return i === 0 ? ZA : rho(i) * ZA + sd(i) * perwp[k][i];
+      case "fixed": return ZA + sd(i) * eps[k];
+      default: return ZA + unif[k];
+    }
+  };
+  const meanZ = i => (scheme === "ou" || scheme === "perwp") ? rho(i) * ZA : scheme === "prior" ? 0 : ZA;
+  const curve = (f, step) => {
+    const iMax = Math.round(TMAX * (N - 1)), st = TMAX < 1 ? 1 : step;
+    let d = ""; for (let i = 0; i < iMax; i += (i === 0 ? 1 : st)) d += (i === 0 ? "M" : "L") + px(i / (N - 1)).toFixed(1) + " " + py(f(i)).toFixed(1);
+    return d + "L" + px(iMax / (N - 1)).toFixed(1) + " " + py(f(iMax)).toFixed(1);
+  };
+
+  /* arm side: 4-link planar arm, latent -> redundant base angle -> IK for the rest */
+  const asvg = $("arm-svg");
+  const L = [1.0, 0.85, 0.7, 0.3];
+  const bez = t => [(1 - t) ** 2 * 1.3 + 2 * (1 - t) * t * 1.45 + t * t * 0.75, (1 - t) ** 2 * 0.8 + 2 * (1 - t) * t * 1.45 + t * t * 1.55];
+  const thAt = t => -0.35 + 0.9 * t;
+  const solve = (q1, br, P, TH) => {
+    const W = [P[0] - L[3] * Math.cos(TH), P[1] - L[3] * Math.sin(TH)];
+    const E1 = [L[0] * Math.cos(q1), L[0] * Math.sin(q1)];
+    const v = [W[0] - E1[0], W[1] - E1[1]], d = Math.hypot(v[0], v[1]);
+    if (d > L[1] + L[2] - 1e-9 || d < Math.abs(L[1] - L[2]) + 1e-9) return null;
+    const q3 = br * Math.acos(Math.max(-1, Math.min(1, (d * d - L[1] * L[1] - L[2] * L[2]) / (2 * L[1] * L[2]))));
+    const a2 = Math.atan2(v[1], v[0]) - Math.atan2(L[2] * Math.sin(q3), L[1] + L[2] * Math.cos(q3));
+    const J2 = [E1[0] + L[1] * Math.cos(a2), E1[1] + L[1] * Math.sin(a2)];
+    return {q: [wrapAng(q1), wrapAng(a2 - q1), wrapAng(q3), wrapAng(TH - a2 - q3)], pts: [[0, 0], E1, J2, W, P], E1: E1, J2: J2};
+  };
+  const above = s => s && s.E1[1] >= 0.02 && s.J2[1] >= 0.02;
+  const scan = (br, t) => { let lo = null, hi = null; const P = bez(t), TH = thAt(t); for (let a = -Math.PI; a <= Math.PI; a += 0.002){ if (above(solve(a, br, P, TH))){ if (lo === null) lo = a; hi = a; } } return [lo + 0.01, hi - 0.01]; };
+  let BR = 1;
+  { const [lo, hi] = scan(1, 0), m = solve((lo + hi) / 2, 1, bez(0), thAt(0)); if (!m || (m.pts[3][0] - m.E1[0]) * (m.J2[1] - m.E1[1]) - (m.pts[3][1] - m.E1[1]) * (m.J2[0] - m.E1[0]) <= 0) BR = -1; }
+  const M_ = 60, LOHI = [];
+  for (let j = 0; j <= M_; j++) LOHI.push(scan(BR, j / M_));
+  const range = t => { const f = t * M_, j = Math.min(M_ - 1, Math.floor(f)), u = f - j; return [LOHI[j][0] + (LOHI[j + 1][0] - LOHI[j][0]) * u, LOHI[j][1] + (LOHI[j + 1][1] - LOHI[j][1]) * u]; };
+  const erf = x => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a)); };
+  const frac = zz => 0.5 * (1 + erf(0.6 * zz / Math.SQRT2));
+  const armAt = (zz, i) => { const t = i / (N - 1), [lo, hi] = range(t); return solve(lo + (hi - lo) * frac(zz), BR, bez(t), thAt(t)); };
+  const QS = armAt(ZA, 0);
+  const candAt = (k, i) => i === 0 ? QS : armAt(z(k, i), i);
+  const jdiff = (a, b) => Math.max(...a.q.map((q, j) => Math.abs(wrapAng(q - b.q[j])))) * 180 / Math.PI;
+  let G = null, cloud = [], fArm, fJoints, tgt, tgtDir, qsLine, pathLine;
+  const buildArm = () => {
+    asvg.textContent = "";
+    let bx0 = 0, bx1 = 0, by0 = 0, by1 = 0;
+    for (let j = 0; j <= 10; j++) for (let f = 0; f <= 10; f++){
+      const t = j / 10, [lo, hi] = range(t), s = solve(lo + (hi - lo) * (0.02 + 0.96 * f / 10), BR, bez(t), thAt(t));
+      if (s) s.pts.forEach(p => { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); });
+    }
+    const W = asvg.clientWidth || 440, pad = 18, S = (W - 2 * pad) / (bx1 - bx0 + 0.25), H = Math.round((by1 - by0 + 0.35) * S + 2 * pad);
+    asvg.setAttribute("viewBox", `0 0 ${W} ${H}`); asvg.style.height = H + "px";
+    const ox = pad - bx0 * S, oy = H - pad - 0.12 * S;
+    const sx = p => ox + p[0] * S, sy = p => oy - p[1] * S;
+    G = {sx, sy, S, str: pts => pts.map(p => sx(p).toFixed(1) + "," + sy(p).toFixed(1)).join(" ")};
+    el("line", {x1: pad, x2: W - pad, y1: oy + 10, y2: oy + 10, style: "stroke:var(--rule)"}, asvg);
+    el("rect", {x: sx([0, 0]) - 18, y: oy - 1, width: 36, height: 12, rx: 3, style: "fill:var(--surface);stroke:var(--rule)"}, asvg);
+    let d = ""; for (let j = 0; j <= 40; j++){ const p = bez(j / 40); d += (j ? "L" : "M") + sx(p).toFixed(1) + " " + sy(p).toFixed(1); }
+    pathLine = el("path", {d: d, fill: "none", "stroke-width": 2, style: "stroke:var(--path);opacity:.55"}, asvg);
+    el("circle", {cx: sx(bez(0)), cy: sy(bez(0)), r: 3.5, style: "fill:var(--path)"}, asvg);
+    const cg = el("g", {}, asvg);
+    cloud = Array.from({length: K}, () => el("polyline", {fill: "none", "stroke-width": 1.4, "stroke-linejoin": "round", style: "opacity:.32"}, cg));
+    qsLine = el("polyline", {points: G.str(QS.pts), fill: "none", "stroke-width": 3.5, "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": "7 6", style: "stroke:var(--blue);opacity:.8"}, asvg);
+    txt(asvg, sx(QS.pts[2]) - 8, sy(QS.pts[2]) - 10, "q\u209b", {"text-anchor": "end", style: "fill:var(--blue);font-style:italic;font-size:13px"});
+    fArm = el("polyline", {fill: "none", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round", style: "stroke:var(--ink)"}, asvg);
+    fJoints = [0, 1, 2, 3].map(() => el("circle", {r: 4.5, "stroke-width": 2, style: "fill:var(--paper);stroke:var(--ink)"}, asvg));
+    tgt = el("circle", {r: 12, fill: "none", "stroke-width": 2, style: "stroke:var(--path)"}, asvg);
+    tgtDir = el("line", {"stroke-width": 2, style: "stroke:var(--path)"}, asvg);
+  };
+  const statsBox = $("lat-stats"), wpIn = $("wp-i"), wpOut = $("wp-out");
+  const update = () => {
+    const sc = SCH.find(s => s.k === scheme), t = wi / (N - 1);
+    marker.setAttribute("x1", px(t)); marker.setAttribute("x2", px(t));
+    mdot.setAttribute("cx", px(t)); mdot.setAttribute("cy", py(z(FOLLOW, wi)));
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < K; k++){
+      const s = candAt(k, wi);
+      if (!s) continue;
+      cloud[k].setAttribute("points", G.str(s.pts)); cloud[k].style.stroke = sc.c;
+      lo = Math.min(lo, s.q[0]); hi = Math.max(hi, s.q[0]);
+    }
+    const f = candAt(FOLLOW, wi);
+    if (f){ fArm.setAttribute("points", G.str(f.pts)); f.pts.slice(0, 4).forEach((p, j) => { fJoints[j].setAttribute("cx", G.sx(p)); fJoints[j].setAttribute("cy", G.sy(p)); }); }
+    const P = bez(t), TH = thAt(t);
+    tgt.setAttribute("cx", G.sx(P)); tgt.setAttribute("cy", G.sy(P));
+    tgtDir.setAttribute("x1", G.sx(P)); tgtDir.setAttribute("y1", G.sy(P)); tgtDir.setAttribute("x2", G.sx(P) + 28 * Math.cos(TH)); tgtDir.setAttribute("y2", G.sy(P) - 28 * Math.sin(TH));
+    qsLine.style.opacity = wi < 3 ? 0.85 : 0.45;
+    const steps = [];
+    for (let k = 0; k < K; k++){ const s = candAt(k, 1); if (s) steps.push(jdiff(s, QS)); }
+    steps.sort((a, b) => a - b);
+    const med = steps.length ? (steps[(steps.length - 1) >> 1] + steps[steps.length >> 1]) / 2 : NaN;
+    const fs = candAt(FOLLOW, 1);
+    statsBox.innerHTML =
+      `<div><span>Step from q\u209b to waypoint 2, median over candidates</span><b>${med.toFixed(1)}\u00b0</b></div>` +
+      `<div><span>Followed candidate, step from q\u209b to waypoint 2</span><b>${fs ? jdiff(fs, QS).toFixed(1) : "\u2013"}\u00b0</b></div>` +
+      `<div><span>Waypoint ${wi + 1}: spread of base angles</span><b>${((hi - lo) * 180 / Math.PI).toFixed(0)}\u00b0</b></div>`;
+    wpOut.textContent = `${wi + 1} of ${N}`;
+    asvg.setAttribute("aria-label", `Waypoint ${wi + 1} of ${N}: ${K} IK candidates spread over ${((hi - lo) * 180 / Math.PI).toFixed(0)} degrees of base angle.`);
+  };
+  const draw = () => {
+    const sc = SCH.find(s => s.k === scheme), step = scheme === "perwp" ? 1 : 2;
+    paths.forEach((p, r) => { p.setAttribute("d", curve(i => z(order[r], i), step)); p.style.stroke = sc.c; });
+    mean.setAttribute("d", curve(meanZ, 4));
+    follow.setAttribute("d", curve(i => z(FOLLOW, i), step));
+    update();
+  };
+  /* controls */
+  let timer = null;
+  const stop = () => { if (timer){ cancelAnimationFrame(timer); timer = null; } };
+  const play = () => {
+    stop(); const t0 = performance.now(), zoom = TMAX < 1, D = zoom ? 6000 : 9000, iMax = Math.round(TMAX * (N - 1));
+    const tick = now => { const u = Math.min(1, (now - t0) / D); wi = Math.round(iMax * (zoom ? u : u ** 2.6)); wpIn.value = wi; update(); if (u < 1) timer = requestAnimationFrame(tick); else timer = null; };
+    timer = requestAnimationFrame(tick);
+  };
+  wpIn.addEventListener("input", () => { stop(); wi = Number(wpIn.value); update(); });
+  segButtons($("wp-zoom"), [{k: "all", label: "Whole path"}, {k: "start", label: "First 15%"}], k => {
+    stop(); TMAX = k === "start" ? 0.15 : 1;
+    const iMax = Math.round(TMAX * (N - 1));
+    wpIn.max = iMax; wi = Math.min(wi, iMax); wpIn.value = wi;
+    buildAxis(); draw();
+  }, "all");
+  $("wp-play").addEventListener("click", () => { if (reduceMotion){ wi = N - 1; wpIn.value = wi; update(); } else play(); });
+  const tauIn = $("lat-tau"), tauOut = $("lat-tau-out"), tauWrap = $("lat-tau-wrap");
+  tauIn.addEventListener("input", () => { tau = Number(tauIn.value); tauOut.textContent = tau.toFixed(2); draw(); });
+  segButtons($("lat-scheme"), SCH, k => {
+    scheme = k;
+    const on = SCH.find(s => s.k === k).tau;
+    tauIn.disabled = !on; tauWrap.style.opacity = on ? 1 : 0.45;
+    draw();
+  }, scheme);
+  buildArm(); draw();
+  const armResize = new ResizeObserver(() => { buildArm(); update(); });
+  armResize.observe(asvg);
+  if ("IntersectionObserver" in window && !reduceMotion){
+    let armSeenOnce = false;
+    const armSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !armSeenOnce){ armSeenOnce = true; play(); armSeen.disconnect(); } }), {threshold: 0.5});
+    armSeen.observe(asvg);
+  }
+}
+
+/* ---------- 15 benchmarks: speedup over CppFlow (Table I) ---------- */
+{
+  // [group, task, ParaCpp first valid (s), CppFlow first valid (s)]
+  const D = [
+    ["Panda (7 DoF)", "1 cube", 0.121, 0.739], ["Panda (7 DoF)", "2 cubes", 0.119, 0.856], ["Panda (7 DoF)", "Flappy-bird", 0.120, 0.961],
+    ["Fetch Arm (7 DoF)", "Circle", 0.236, 3.040], ["Fetch Arm (7 DoF)", "Hello", 0.440, 2.317], ["Fetch Arm (7 DoF)", "Rotation", 0.218, 1.233], ["Fetch Arm (7 DoF)", "S", 0.249, 1.549], ["Fetch Arm (7 DoF)", "Square", 0.254, 1.453],
+    ["Fetch Full (8 DoF)", "Circle", 0.175, 1.875], ["Fetch Full (8 DoF)", "Hello", 0.314, 1.854], ["Fetch Full (8 DoF)", "Rotation", 0.146, 0.864], ["Fetch Full (8 DoF)", "S", 0.173, 1.326], ["Fetch Full (8 DoF)", "Square", 0.182, 1.204],
+    ["FFW-SG2 (7 and 14 DoF)", "Single arm, Circle", 0.197, 2.471], ["FFW-SG2 (7 and 14 DoF)", "Dual arm, Two diagrams", 0.171, 3.935]
+  ];
+  const MAX = 25, mean = D.reduce((s, r) => s + r[3] / r[2], 0) / D.length;
+  const box = $("spd");
+  box.style.setProperty("--m", (mean / MAX * 100) + "%");
+  let g = "", out = `<div class="spd-h"><span>Task</span><div class="t"><span>mean ${mean.toFixed(2)}\u00d7</span></div><span class="v">Speedup</span><span class="tm">First path: ParaCpp vs CppFlow</span></div>`;
+  D.forEach(([grp, task, par, cpp]) => {
+    if (grp !== g){ g = grp; out += `<div class="spd-g">${grp}</div>`; }
+    const s = cpp / par;
+    out += `<div class="spd-r"><span class="nm">${task}</span><div class="t"><i style="width:${s / MAX * 100}%"></i></div><b>${s.toFixed(2)}\u00d7</b><span class="tm">${par.toFixed(3)} s vs ${cpp.toFixed(3)} s</span></div>`;
+  });
+  box.innerHTML = out;
+}
+
+/* ---------- Hero: policy chunk comparison, both clips start together ---------- */
+{
+  const box = document.querySelector(".vla-pair"), vs = Array.from(box.querySelectorAll("video"));
+  let ended = 0, visible = false;
+  const playAll = () => vs.forEach(v => { if (!v.ended){ const p = v.play(); if (p) p.catch(() => { v.controls = true; }); } });
+  const restart = () => { ended = 0; vs.forEach(v => { v.currentTime = 0; }); if (visible) playAll(); };
+  vs.forEach(v => v.addEventListener("ended", () => { ended++; if (ended === vs.length) setTimeout(restart, 1500); }));
+  if (reduceMotion || !("IntersectionObserver" in window)) vs.forEach(v => { v.controls = true; });
+  else {
+    const vlaSeen = new IntersectionObserver(es => es.forEach(e => {
+      visible = e.isIntersecting;
+      if (visible) playAll(); else vs.forEach(v => v.pause());
+    }), {threshold: 0.3});
+    vlaSeen.observe(box);
+  }
+}
+
+/* ---------- Result videos: play only while on screen ---------- */
+{
+  const vids = Array.from(document.querySelectorAll("video.rv"));
+  if (reduceMotion || !("IntersectionObserver" in window)) vids.forEach(v => { v.controls = true; });
+  else {
+    const rvSeen = new IntersectionObserver(es => es.forEach(e => {
+      const v = e.target;
+      if (e.isIntersecting){ const p = v.play(); if (p) p.catch(() => { v.controls = true; }); }
+      else v.pause();
+    }), {threshold: 0.35});
+    vids.forEach(v => rvSeen.observe(v));
+  }
+}
+
+/* ---------- G1 success by budget (Table II) ---------- */
+{
+  const G = [{b: "Within 2 s", v: [40, 3, 0]}, {b: "Within 6 s", v: [79, 14, 0]}, {b: "Within 60 s", v: [100, 14, 0]}];
+  const P = [{n: "ParaCpp", c: "var(--blue)"}, {n: "CppFlow", c: "var(--graphite)"}, {n: "TORM", c: "var(--sand)"}];
+  $("g1-sr").innerHTML = G.map(g => `<div class="grp"><h5>${g.b}</h5>` + P.map((p, j) =>
+    `<div class="r"><span class="who">${p.n}</span><div class="t"><i style="width:${g.v[j] * 0.78}%;background:${p.c}"></i><span style="left:calc(${g.v[j] * 0.78}% + 6px)">${g.v[j]}%</span></div></div>`
+  ).join("") + `</div>`).join("");
+}
+
+/* ---------- Ablation (Fig. 5) ---------- */
+{
+  const NAMES = ["Panda", "Fetch Arm", "Fetch Full", "FFW Single", "FFW Dual"];
+  const ROWS = [
+    {n: "Fully parallel", m: 1.00, v: [1, 1, 1, 1, 1], full: true},
+    {n: "Serial CC", m: 40.34, v: [25.13, 5.31, 38.73, 71.88, 60.75]},
+    {n: "Serial DP", m: 3.04, v: [2.98, 2.89, 3.09, 3.07, 3.17]},
+    {n: "Serial LM", m: 2.47, v: [2.95, 1.74, 2.64, 2.57, 2.46]},
+    {n: "All three serial", m: 43.76, v: [29.03, 7.98, 42.38, 75.41, 64.13]}
+  ];
+  const lo = Math.log10(0.8), hi = Math.log10(100);
+  const xp = v => (Math.log10(v) - lo) / (hi - lo) * 100;
+  const OFF = [-12, -6, 0, 6, 12];
+  const box = $("abl2"), read = $("abl2-read");
+  box.innerHTML = ROWS.map((r, i) =>
+    `<div class="row${r.full ? " full" : ""}"><span class="nm">${r.n}</span><div class="track"><i class="bar" style="width:${xp(r.m)}%"></i>` +
+    r.v.map((v, j) => `<i class="dot" data-j="${j}" style="left:${xp(v)}%;top:calc(50% + ${OFF[j]}px)" title="${NAMES[j]}: ${v.toFixed(2)}\u00d7"></i>`).join("") +
+    `</div><b class="val">${r.m.toFixed(2)}\u00d7</b></div>`).join("") +
+    `<div class="row axis"><span></span><div class="track">${[1, 2, 5, 10, 20, 50, 100].map(t => `<span style="left:${xp(t)}%">${t}\u00d7</span>`).join("")}</div><span></span></div>`;
+  const dots = Array.from(box.querySelectorAll(".dot"));
+  const pick = k => {
+    dots.forEach(d => { const on = k !== "all" && d.dataset.j === k; d.classList.toggle("on", on); d.classList.toggle("off", k !== "all" && !on); });
+    if (k === "all") read.innerHTML = `Serializing collision checking alone slows planning by <b>40.34×</b> on average, against <b>3.04×</b> for the DP and <b>2.47×</b> for the LM updates. Serializing all three costs <b>43.76×</b>.`;
+    else { const j = Number(k); read.innerHTML = `${NAMES[j]}: serial CC <b>${ROWS[1].v[j].toFixed(2)}×</b>, serial DP <b>${ROWS[2].v[j].toFixed(2)}×</b>, serial LM <b>${ROWS[3].v[j].toFixed(2)}×</b>, all three <b>${ROWS[4].v[j].toFixed(2)}×</b>.`; }
+  };
+  segButtons($("abl-pick"), [{k: "all", label: "All"}].concat(NAMES.map((n, j) => ({k: String(j), label: n}))), pick, "all");
+  pick("all");
+}
+
+/* ---------- Memory: peak memory bars (Fig. 6a) ---------- */
+{
+  const MA = [
+    {n: "Panda \u2013 Flappy-bird", v: [826, 775, 539]},
+    {n: "Fetch Arm \u2013 Hello", v: [1822, 1721, 1233]},
+    {n: "Fetch Full \u2013 Circle", v: [1491, 1131, 706]},
+    {n: "FFW-SG2 dual \u2013 Two diagrams", v: [1651, 706, 779]}
+  ];
+  const C = ["var(--graphite)", "var(--blue-soft)", "var(--blue)"], L = ["CppFlow", "CppFlow-MR", "ParaCpp"];
+  const MAX = 1900, r10 = v => (Math.round(v / 10) * 10).toLocaleString("en-US");
+  $("memA").innerHTML = MA.map(g => {
+    const cut = Math.round(100 * (1 - g.v[2] / g.v[0]));
+    return `<div class="mg"><h5><span>${g.n}</span><span class="cut">\u2212${cut}%</span></h5>` +
+      g.v.map((v, j) => `<div class="r" title="${L[j]}: about ${r10(v)} MiB"><div class="b" style="width:${v / MAX * 100}%;background:${C[j]}"></div><span class="v">${r10(v)}</span></div>`).join("") + `</div>`;
+  }).join("") + `<p class="cap" style="margin:0">MiB, rounded to 10. The percentage compares ParaCpp with CppFlow and uses the unrounded values read from Fig. 6(a).</p>`;
+}
+
+/* ---------- Memory: scaling chart (Fig. 6b, 6c) ---------- */
+{
+  const svg = $("memB"), read = $("memB-read");
+  const SETS = {
+    k: {title: "Graph search, varying K", xl: "IK candidates per waypoint (K)", sym: "K", xs: [50, 100, 175, 300, 475], ymin: 1,
+      s: [
+        {n: "CppFlow, G1", c: "var(--graphite)", dash: true, v: [161.2, 632.2, 1973.9, 5713.1, "oom"]},
+        {n: "CppFlow, Fetch Full", c: "var(--graphite)", dash: false, v: [66.1, 269.1, 824.5, 2432.1, 6047.7]},
+        {n: "ParaCpp, Fetch Full", c: "var(--blue)", dash: false, v: [2.9, 12.2, 34.7, 102.2, 254.2]},
+        {n: "ParaCpp, G1", c: "var(--blue)", dash: true, v: [2.0, 8.2, 22.8, 66.1, 167.5]}
+      ]},
+    n: {title: "Smoothness update, varying N", xl: "Waypoints (N)", sym: "N", xs: [50, 100, 200, 400, 800, 1600], ymin: 0.1,
+      s: [
+        {n: "CppFlow, G1", c: "var(--graphite)", dash: true, v: [25.15, 100.0, 393.1, 1581.2, 6215.1, "oom"]},
+        {n: "CppFlow, Fetch Full", c: "var(--graphite)", dash: false, v: [1.89, null, 30.63, 123.2, 473.2, 1903.7]},
+        {n: "ParaCpp, G1", c: "var(--blue)", dash: true, v: [4.26, 8.16, 16.37, 33.61, 65.86, 132.1]},
+        {n: "ParaCpp, Fetch Full", c: "var(--blue)", dash: false, v: [0.23, 0.46, 0.92, 1.83, 3.71, 7.27]}
+      ]}
+  };
+  const CAP = 16384;
+  let key = "k", hover = null;
+  const fmt = v => v === "oom" ? "out of memory" : v === null ? "not shown" : `${Number(v.toPrecision(3)).toLocaleString("en-US")} MiB`;
+  const draw = () => {
+    const S = SETS[key];
+    const W = svg.clientWidth || 600, H = 330;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px";
+    svg.textContent = "";
+    const wide = W > 520;
+    const m = {l: 46, r: wide ? 150 : 14, t: 22, b: 46};
+    const lx0 = Math.log10(S.xs[0]), lx1 = Math.log10(S.xs[S.xs.length - 1]);
+    const ly0 = Math.log10(S.ymin), ly1 = Math.log10(30000);
+    const X = v => m.l + (Math.log10(v) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
+    const Y = v => m.t + (ly1 - Math.log10(v)) / (ly1 - ly0) * (H - m.t - m.b);
+    for (let p = Math.ceil(ly0); p <= 4; p++){
+      const v = 10 ** p;
+      el("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), style: "stroke:var(--grid-major)"}, svg);
+      txt(svg, m.l - 8, Y(v) + 4, v >= 1000 ? (v / 1000) + "k" : String(v), {"text-anchor": "end"});
+    }
+    txt(svg, 4, 12, "MiB", {});
+    el("line", {x1: m.l, x2: W - m.r, y1: Y(CAP), y2: Y(CAP), "stroke-dasharray": "3 4", style: "stroke:var(--path);opacity:.6"}, svg);
+    txt(svg, m.l + 4, Y(CAP) - 6, "16 GB of GPU memory", {style: "fill:var(--path)"});
+    S.xs.forEach(x => {
+      el("line", {x1: X(x), x2: X(x), y1: H - m.b, y2: H - m.b + 5, style: "stroke:var(--muted)"}, svg);
+      txt(svg, X(x), H - m.b + 18, x.toLocaleString("en-US"), {"text-anchor": "middle"});
+    });
+    txt(svg, W - m.r, H - 6, S.xl, {"text-anchor": "end"});
+    if (hover !== null) el("line", {x1: X(S.xs[hover]), x2: X(S.xs[hover]), y1: m.t, y2: H - m.b, style: "stroke:var(--ink);opacity:.35"}, svg);
+    const ends = [];
+    S.s.forEach(s => {
+      const pts = s.v.map((v, i) => (typeof v === "number") ? [X(S.xs[i]), Y(v)] : null).filter(Boolean);
+      el("path", {d: pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(""), fill: "none", "stroke-width": 2, "stroke-dasharray": s.dash ? "6 4" : "", style: `stroke:${s.c}`}, svg);
+      s.v.forEach((v, i) => {
+        if (typeof v === "number") el(s.dash ? "rect" : "circle", s.dash ? {x: X(S.xs[i]) - 4, y: Y(v) - 4, width: 8, height: 8, style: `fill:${s.c};stroke:var(--paper);stroke-width:2`} : {cx: X(S.xs[i]), cy: Y(v), r: 4.5, style: `fill:${s.c};stroke:var(--paper);stroke-width:2`}, svg);
+        if (v === "oom"){
+          const x = X(S.xs[i]), y = Y(CAP);
+          el("path", {d: `M${x - 6} ${y - 6} L${x + 6} ${y + 6} M${x - 6} ${y + 6} L${x + 6} ${y - 6}`, "stroke-width": 2.5, style: "stroke:var(--graphite)"}, svg);
+          txt(svg, x - 12, y + 4, "OOM", {"text-anchor": "end", style: "fill:var(--ink-2);font-weight:600"});
+        }
+      });
+      const li = s.v.length - 1;
+      if (typeof s.v[li] === "number") ends.push({y: Y(s.v[li]), x: X(S.xs[li]), n: s.n});
+    });
+    if (wide){
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+      ends.forEach(e => txt(svg, e.x + 10, e.y + 4, e.n, {style: "fill:var(--ink-2)"}));
+    }
+    const hi = hover === null ? S.xs.length - 1 : hover;
+    read.innerHTML = `<b>${M(S.sym + " = " + S.xs[hi].toLocaleString("en-US").replace(",", "{,}"), S.sym + " = " + S.xs[hi].toLocaleString("en-US"))}</b>: ` + S.s.map(s => `${s.n} ${fmt(s.v[hi])}`).join(" · ");
+    texify(read);
+    const hit = el("rect", {x: m.l - 10, y: 0, width: W - m.l - m.r + 20, height: H, fill: "transparent"}, svg);
+    const move = e => {
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (W / r.width);
+      let best = 0;
+      S.xs.forEach((v, i) => { if (Math.abs(X(v) - x) < Math.abs(X(S.xs[best]) - x)) best = i; });
+      if (best !== hover){ hover = best; draw(); }
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerdown", move);
+  };
+  svg.addEventListener("pointerleave", () => { hover = null; draw(); });
+  segButtons($("memB-pick"), [{k: "k", label: "Graph search"}, {k: "n", label: "Smoothness update"}], k => { key = k; hover = null; draw(); }, key);
+  const memObserver = new ResizeObserver(() => draw());
+  memObserver.observe(svg);
+}
+
+/* ---------- CPP-SCC waffles (Table III) ---------- */
+{
+  const box = $("wf");
+  const DATA = {2: {par: 97, cpp: 3, torm: 0}, 60: {par: 100, cpp: 4, torm: 92}};
+  const P = [
+    {k: "par", name: "ParaCpp", note: "First valid 0.488 ± 2.479 s"},
+    {k: "cpp", name: "CppFlow", note: "First valid 1.819 ± 0.525 s"},
+    {k: "torm", name: "TORM", note: "First valid 14.606 ± 8.441 s"}
+  ];
+  const cells = {}, counts = {};
+  P.forEach(p => {
+    const w = document.createElement("div"); w.className = "wf";
+    w.innerHTML = `<h4>${p.name}</h4><div class="count"></div>`;
+    const g = document.createElement("div"); g.className = "grid"; g.setAttribute("aria-hidden", "true");
+    cells[p.k] = [];
+    for (let i = 0; i < 100; i++){ const c = document.createElement("i"); g.appendChild(c); cells[p.k].push(c); }
+    w.appendChild(g);
+    const n = document.createElement("div"); n.className = "note"; n.textContent = p.note; w.appendChild(n);
+    counts[p.k] = w.querySelector(".count");
+    box.appendChild(w);
+  });
+  const show = b => {
+    const d = DATA[b];
+    ["par", "cpp", "torm"].forEach(k => {
+      cells[k].forEach((c, i) => c.className = i < d[k] ? "s-" + k : "");
+      counts[k].innerHTML = `${d[k]} <small>/ 100</small>`;
+    });
+  };
+  const btns = Array.from(document.querySelectorAll("#wf-budget button"));
+  btns.forEach(b => b.addEventListener("click", () => { btns.forEach(x => x.setAttribute("aria-pressed", String(x === b))); show(Number(b.dataset.b)); }));
+  show(2);
+}
+
+/* ---------- Latent schedules: cumulative success (Fig. 7) ---------- */
+{
+  const svg = $("cdf"), lg = $("cdf-lg"), tOut = $("cdf-t");
+  const F7 = {"t":[150.0,151.0,152.0,153.0,154.0,155.0,156.0,157.0,158.0,159.0,160.0,161.0,162.0,163.0,164.0,165.0,166.0,167.0,168.0,169.0,170.0,171.0,172.0,173.0,174.0,175.0,176.0,177.0,178.0,179.0,180.0,181.0,182.0,183.0,184.0,185.0,186.0,187.0,188.0,189.0,190.0,191.0,192.0,193.0,194.0,195.0,196.0,197.0,198.0,199.0,200.0,201.0,202.0,203.0,204.0,205.0,206.0,207.0,208.0,209.0,210.0,211.0,212.0,213.0,214.0,215.0,216.0,217.0,218.0,219.0,220.0,221.0,222.0,223.0,224.0,225.0,226.0,227.0,228.0,229.0,230.0,231.0,232.0,233.0,234.0,235.0,236.0,237.0,238.0,239.0,240.0,241.0,242.0,243.0,244.0,245.0,246.0,247.0,248.0,249.0,250.0,251.0,252.0,253.0,254.0,255.0,256.0,257.0,258.0,259.0,260.0,261.0,262.0,263.0,264.0,265.0,266.0,267.0,268.0,269.0,270.0,271.0,272.0,273.0,274.0,275.0,276.0,277.0,278.0,279.0,280.0,281.0,282.0,283.0,284.0,285.0,286.0,287.0,288.0,289.0,290.0,291.0,292.0,293.0,294.0,295.0,296.0,297.0,298.0,299.0,300.0],"cppflow":[0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.1,0.1,1.1,2.6,5.0,8.8,11.6,13.8,15.1,16.2,17.4,18.4,18.7,18.9,19.1,19.4,19.9,20.0,20.5,20.9,21.1,21.3,21.5,21.7,21.7,22.1,22.1,22.1,22.1,22.3,22.5,22.5,22.5,22.5,22.6,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.7,22.8,22.8,22.8,22.9,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.1,23.2,23.2,23.2,23.2,23.3,23.3,23.3,23.3,23.3,23.3,23.3,23.3,23.3,23.3,23.3,23.4,23.4,23.4,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.5,23.6,23.6,23.6,23.6,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.7,23.8,23.8,23.8,23.8],"prior":[0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.1,0.1,0.9,6.0,13.0,19.6,26.6,34.4,41.9,48.9,53.2,57.5,61.5,64.5,67.3,70.3,72.5,74.4,76.1,77.3,78.9,80.2,80.9,81.7,82.6,83.2,83.9,84.3,84.7,84.9,85.2,85.7,85.9,86.1,86.4,86.5,86.6,86.8,86.8,87.1,87.4,87.4,87.5,87.5,87.7,87.8,87.8,87.8,87.8,87.9,87.9,88.0,88.0,88.0,88.0,88.0,88.0,88.0,88.0,88.0,88.0,88.1,88.1,88.1,88.1,88.1,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3,88.3],"perwp":[0,0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.1,0.1,1.1,3.9,10.3,21.7,34.3,44.3,50.5,54.8,58.2,60.0,61.7,64.0,66.2,68.1,69.6,70.2,71.2,72.2,73.6,74.2,74.4,75.3,75.5,76.0,76.6,76.9,77.1,77.6,77.8,78.4,78.4,78.6,78.7,78.8,78.9,79.0,79.2,79.4,79.4,79.6,79.7,80.0,80.1,80.4,80.7,80.8,80.9,80.9,80.9,81.0,81.0,81.1,81.2,81.3,81.3,81.3,81.4,81.5,81.5,81.5,81.5,81.6,81.6,81.7,81.7,81.7,81.7,81.7,81.7,81.7,81.8,81.8,81.8,81.9,81.9,81.9,81.9,82.0,82.0,82.1,82.1,82.1,82.2,82.2,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3,82.3],"fixed":[0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.1,0.1,0.2,2.5,9.3,19.1,40.2,54.6,61.3,64.9,68.4,71.6,73.4,74.8,75.3,76.1,77.7,78.4,79.0,79.8,80.0,80.2,80.4,80.4,80.5,80.6,80.6,80.7,80.8,80.8,80.9,81.0,81.0,81.0,81.0,81.0,81.0,81.1,81.1,81.1,81.3,81.4,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.5,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6,81.6],"a2p":[0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.1,0.1,0.1,2.4,17.6,29.5,48.4,62.7,70.3,74.2,77.4,80.2,81.7,82.9,83.8,84.9,85.7,86.5,86.9,87.8,88.5,88.8,89.1,89.2,89.3,89.6,89.7,89.8,89.9,89.9,89.9,89.9,89.9,89.9,89.9,89.9,90.0,90.0,90.0,90.0,90.1,90.1,90.1,90.2,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.3,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4,90.4]}; // traced from the vector curves of Fig. 7
+  const S = [
+    {k: "a2p", n: "Anchor-to-prior (ours)", s: "Anchor-to-prior", c: "var(--s1)", w: 3, dash: ""},
+    {k: "prior", n: "Prior-only", s: "Prior-only", c: "var(--s2)", w: 2.2, dash: ""},
+    {k: "perwp", n: "Per-waypoint ε", s: "Per-waypoint ε", c: "var(--s3)", w: 2.2, dash: "7 4"},
+    {k: "fixed", n: "Fixed-anchor spread", s: "Fixed anchor", c: "var(--s4)", w: 2.2, dash: "7 4"},
+    {k: "cppflow", n: "CppFlow sampling", s: "CppFlow sampling", c: "var(--graphite)", w: 2.2, dash: "7 4"}
+  ];
+  const T = F7.t;
+  const P200 = {a2p: 90, fixed: 81, prior: 85, perwp: 76, cppflow: 22}; // stated in the paper for 200 ms
+  let hi = Math.max(0, T.findIndex(t => t >= 200));
+  lg.innerHTML = S.map(s => `<li><i class="sw2" style="border-top-color:${s.c};border-top-style:${s.dash ? "dashed" : "solid"}"></i><span>${s.n}</span><b data-k="${s.k}"></b></li>`).join("");
+  const vals = Array.from(lg.querySelectorAll("b"));
+  const draw = () => {
+    const W = svg.clientWidth || 600, H = W < 520 ? 280 : 340;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px";
+    svg.textContent = "";
+    const wide = W > 560;
+    const m = {l: 44, r: wide ? 150 : 14, t: 14, b: 44};
+    const l0 = Math.log10(150), l1 = Math.log10(300);
+    const X = t => m.l + (Math.log10(t) - l0) / (l1 - l0) * (W - m.l - m.r);
+    const Y = v => m.t + (100 - v) / 100 * (H - m.t - m.b);
+    [0, 20, 40, 60, 80, 100].forEach(v => {
+      el("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), style: "stroke:var(--grid-major)"}, svg);
+      txt(svg, m.l - 8, Y(v) + 4, v + "%", {"text-anchor": "end"});
+    });
+    [150, 175, 200, 250, 300].forEach(t => {
+      el("line", {x1: X(t), x2: X(t), y1: H - m.b, y2: H - m.b + 5, style: "stroke:var(--muted)"}, svg);
+      txt(svg, X(t), H - m.b + 18, String(t), {"text-anchor": "middle"});
+    });
+    txt(svg, W - m.r, H - 6, "planning time (ms)", {"text-anchor": "end"});
+    el("line", {x1: X(200), x2: X(200), y1: m.t, y2: H - m.b, "stroke-dasharray": "3 4", style: "stroke:var(--muted)"}, svg);
+    el("line", {x1: X(T[hi]), x2: X(T[hi]), y1: m.t, y2: H - m.b, style: "stroke:var(--ink);opacity:.35"}, svg);
+    const ends = [];
+    S.slice().reverse().forEach(s => {
+      const d = T.map((t, i) => (i ? "L" : "M") + X(t).toFixed(1) + " " + Y(F7[s.k][i]).toFixed(1)).join("");
+      el("path", {d: d, fill: "none", "stroke-width": s.w, "stroke-dasharray": s.dash, "stroke-linejoin": "round", style: `stroke:${s.c}`}, svg);
+      el("circle", {cx: X(T[hi]), cy: Y(F7[s.k][hi]), r: 4.5, style: `fill:${s.c};stroke:var(--paper);stroke-width:2`}, svg);
+      const last = F7[s.k][T.length - 1];
+      ends.push({y: Y(last), n: `${s.s} ${last.toFixed(1)}%`});
+    });
+    if (wide){
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+      ends.forEach(e => txt(svg, W - m.r + 10, e.y + 4, e.n, {style: "fill:var(--ink-2)"}));
+    }
+    tOut.textContent = `at ${Math.round(T[hi])}\u00a0ms`;
+    vals.forEach(b => { const k = b.dataset.k; b.textContent = (T[hi] === 200 ? P200[k] : F7[k][hi].toFixed(1)) + "%"; });
+    const hit = el("rect", {x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent"}, svg);
+    const move = e => {
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (W / r.width);
+      const t = 10 ** (l0 + (x - m.l) / (W - m.l - m.r) * (l1 - l0));
+      let best = 0;
+      T.forEach((v, i) => { if (Math.abs(v - t) < Math.abs(T[best] - t)) best = i; });
+      if (best !== hi){ hi = best; draw(); }
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerdown", move);
+  };
+  const cdfObserver = new ResizeObserver(() => draw());
+  cdfObserver.observe(svg);
+}
+
+/* ---------- Citation copy ---------- */
+{
+  const copyBtn = $("bib-copy");
+  copyBtn.addEventListener("click", async () => {
+    const label = copyBtn.querySelector("span");
+    try { await navigator.clipboard.writeText($("bib").textContent); label.textContent = "Copied"; }
+    catch (e) {
+      try { const r = document.createRange(); r.selectNodeContents($("bib")); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); label.textContent = "Selected, press Ctrl+C"; } catch (e2) {}
+    }
+    setTimeout(() => { label.textContent = "Copy BibTeX"; }, 2200);
+  });
+}
+
+/* ---------- Full-size figure view ---------- */
+{
+  const box = $("fig1-box"), closeBtn = $("fig1-close"), big = $("fig1-big");
+  let last = null;
+  const close = () => { box.hidden = true; document.body.style.overflow = ""; if (last) last.focus(); };
+  document.querySelectorAll(".fig1-btn").forEach(btn => btn.addEventListener("click", () => {
+    last = btn;
+    big.src = btn.querySelector("img").src;
+    big.alt = btn.getAttribute("aria-label").replace("Open ", "");
+    box.hidden = false; document.body.style.overflow = "hidden"; closeBtn.focus();
+  }));
+  closeBtn.addEventListener("click", close);
+  box.addEventListener("click", ev => { if (ev.target === box) close(); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !box.hidden) close(); });
+}
+
+}
+
+</script>
+<script>
+window.MathJax = {
+  svg: {fontCache: "local", displayAlign: "left", displayIndent: "0"},
+  startup: {
+    typeset: false,
+    ready: () => { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => { try { document.head.appendChild(MathJax.svgStylesheet()); } catch (e) {} if (window.texify) window.texify(document); }); }
+  }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" async></script>
+</body>
+</html>
